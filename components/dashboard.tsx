@@ -1,0 +1,611 @@
+"use client";
+
+import Image from "next/image";
+import {
+  Building2, ChevronDown, ChevronRight, CircleHelp, Columns3, Globe2, Grid2X2,
+  Leaf, List, LoaderCircle, LogOut, MapPin, Menu, MessageCircle, Phone, Radar, Search, Settings2,
+  Gauge, ShoppingBag, ShoppingBasket, Sparkles, Star, Store, UsersRound, Utensils, Wrench, X,
+} from "lucide-react";
+import type { FormEvent, ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import { brazilianPhone, whatsappLink } from "@/lib/contact";
+import { nicheSuggestions } from "@/lib/niches";
+import type { DemoSite, DigitalStatus, Lead, LeadSearch, LeadSource, Stage } from "@/lib/types";
+import { Pipeline, SiteEditor, SitesOverview } from "./workflow";
+import styles from "./dashboard.module.css";
+
+type Screen = { view: "discover" | "pipeline" | "sites" } | { view: "editor"; slug: string };
+
+const LINKS = [
+  { view: "discover", label: "Descobrir leads", icon: Radar },
+  { view: "pipeline", label: "Pipeline", icon: Columns3 },
+  { view: "sites", label: "Sites de demonstração", icon: Globe2 },
+] as const;
+
+const STATUS_LABEL: Record<DigitalStatus, string> = {
+  "no-site": "Sem site",
+  social: "Só redes sociais",
+  outdated: "Site a revisar",
+  active: "Site com HTTPS",
+};
+
+const DEFAULT_SEARCH: LeadSearch = {
+  niche: "",
+  location: "São Paulo, SP",
+  radius: 10,
+  status: "all",
+};
+
+function readScreen(): Screen {
+  const hash = window.location.hash.slice(1);
+  if (hash === "pipeline" || hash === "sites") return { view: hash };
+  if (hash.startsWith("site/") && /^site\/[a-z0-9-]+$/.test(hash)) {
+    return { view: "editor", slug: hash.slice(5) };
+  }
+  return { view: "discover" };
+}
+
+async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error ?? data.message ?? "Ocorreu um erro. Tente novamente.");
+  }
+  return data;
+}
+
+function jsonRequest(method: string, data: object): RequestInit {
+  return { method, body: JSON.stringify(data), headers: { "Content-Type": "application/json" } };
+}
+
+function displayError(error: unknown) {
+  return error instanceof Error ? error.message : "Ocorreu um erro. Tente novamente.";
+}
+
+function CompanyIcon({ category }: { category: string }) {
+  const normalized = category.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const [kind, Icon] =
+    /restaur|aliment|pizz|lanch|cafe|padar|bar\b/.test(normalized) ? ["food", Utensils] :
+    /mercad|atacad|mercear|hortifr/.test(normalized) ? ["market", ShoppingBasket] :
+    /clinic|saude|odont|estetic|beles|pilates/.test(normalized) ? ["health", Leaf] :
+    /oficin|auto|mecanic/.test(normalized) ? ["workshop", Wrench] :
+    /industr|metalurg|fabric/.test(normalized) ? ["business", Building2] :
+    /loja|moda|roup/.test(normalized) ? ["shop", ShoppingBag] :
+    ["business", Store];
+  return <span className={`${styles.companyIcon} ${styles[kind]}`}><Icon size={19} strokeWidth={1.8} /></span>;
+}
+
+function Company({ lead }: { lead: Lead }) {
+  return (
+    <div className={styles.company}>
+      <CompanyIcon category={lead.category} />
+      <div>
+        <strong>{lead.name}</strong>
+        <span>{lead.category}</span>
+      </div>
+    </div>
+  );
+}
+
+function Contact({ lead, onEdit }: { lead: Lead; onEdit: (lead: Lead) => void }) {
+  const whatsapp = whatsappLink(lead);
+  const phone = lead.source === "google" ? brazilianPhone(lead.phone) : undefined;
+  return (
+    <div className={styles.contact}>
+      <span>{lead.address || lead.city || "Endereço não informado"}</span>
+      {lead.source !== "demo" ? (
+        <div className={styles.contactActions}>
+          {whatsapp
+            ? <a className={styles.whatsappLink} href={whatsapp} target="_blank" rel="noopener noreferrer">
+                <MessageCircle size={13} /> WhatsApp
+              </a>
+            : phone && <span className={styles.phone}><Phone size={12} /> {lead.phone} (Google)</span>}
+          <button type="button" className={styles.contactEdit} onClick={() => onEdit(lead)}>
+            {whatsapp ? "Corrigir WhatsApp" : "Adicionar WhatsApp"}
+          </button>
+        </div>
+      ) : <small className={styles.secondary}>Exemplo sem WhatsApp</small>}
+    </div>
+  );
+}
+
+function Rating({ lead }: { lead: Lead }) {
+  return lead.rating == null ? <span className={styles.secondary}>Sem avaliações</span> : (
+    <span className={styles.rating} aria-label={`${lead.rating} estrelas, ${lead.reviewCount ?? 0} avaliações`}>
+      <Star size={15} strokeWidth={1.4} />
+      <strong>{lead.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</strong>
+      {lead.reviewCount != null && <span>({lead.reviewCount.toLocaleString("pt-BR")})</span>}
+    </span>
+  );
+}
+
+function Status({ lead }: { lead: Lead }) {
+  const label = lead.digitalIssue === "slow" ? "Site lento" : lead.digitalIssue === "http" ? "HTTP no cadastro" : STATUS_LABEL[lead.digitalStatus];
+  return <span className={`${styles.status} ${styles[lead.digitalStatus]}`}><span />{label}</span>;
+}
+
+function Metric({ icon, tone, label, value }: { icon: ReactNode; tone: string; label: string; value: number }) {
+  return (
+    <div className={styles.metric}>
+      <span className={`${styles.metricIcon} ${styles[tone]}`}>{icon}</span>
+      <div>
+        <span>{label}</span>
+        <strong>{value.toLocaleString("pt-BR")}</strong>
+      </div>
+    </div>
+  );
+}
+
+export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEnabled }: {
+  googleEnabled: boolean;
+  pagespeedEnabled: boolean;
+  aiEnabled: boolean;
+  accessEnabled: boolean;
+}) {
+  const [screen, setScreen] = useState<Screen>({ view: "discover" });
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [results, setResults] = useState<Lead[]>([]);
+  const [sites, setSites] = useState<DemoSite[]>([]);
+  const [filters, setFilters] = useState<LeadSearch>(DEFAULT_SEARCH);
+  const [currentSearch, setCurrentSearch] = useState(DEFAULT_SEARCH);
+  const [source, setSource] = useState<LeadSource>(googleEnabled ? "google" : "demo");
+  const [listMode, setListMode] = useState<"table" | "cards">("table");
+  const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [busyId, setBusyId] = useState<string>();
+  const [error, setError] = useState("");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [dialog, setDialog] = useState<"settings" | "help" | "profile" | "contact" | "manual">("settings");
+  const [contactLead, setContactLead] = useState<Lead>();
+  const [contactValue, setContactValue] = useState("");
+  const [contactError, setContactError] = useState("");
+  const [contactSaving, setContactSaving] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const generating = useRef(false);
+
+  useEffect(() => {
+    const syncScreen = () => {
+      setScreen(readScreen());
+      setMobileNav(false);
+    };
+    syncScreen();
+    window.addEventListener("hashchange", syncScreen);
+    return () => window.removeEventListener("hashchange", syncScreen);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      const [leadData, siteData] = await Promise.allSettled([
+        fetchJson<{ leads: Lead[]; source: LeadSource }>("/api/leads"),
+        fetchJson<{ sites: DemoSite[] }>("/api/sites"),
+      ]);
+      if (!mounted) return;
+      if (leadData.status === "fulfilled") {
+        setLeads(leadData.value.leads);
+        setResults(leadData.value.leads);
+        if (leadData.value.source) setSource(leadData.value.source);
+      } else {
+        setError(displayError(leadData.reason));
+      }
+      if (siteData.status === "fulfilled") setSites(siteData.value.sites);
+      else setError(displayError(siteData.reason));
+      setLoading(false);
+    }
+    void load();
+    return () => { mounted = false; };
+  }, []);
+
+  function go(next: Screen) {
+    const hash = next.view === "editor" ? `site/${next.slug}` : next.view === "discover" ? "" : next.view;
+    if (window.location.hash.slice(1) !== hash) window.location.hash = hash;
+    setScreen(next);
+    setMobileNav(false);
+    setError("");
+    window.scrollTo({ top: 0 });
+    if (next.view === "sites") {
+      void fetchJson<{ sites: DemoSite[] }>("/api/sites")
+        .then((data) => setSites(data.sites))
+        .catch((failure) => setError(displayError(failure)));
+    }
+  }
+
+  function openDialog(kind: typeof dialog) {
+    setDialog(kind);
+    setMobileNav(false);
+    dialogRef.current?.showModal();
+  }
+
+  function editContact(lead: Lead) {
+    setContactLead(lead);
+    setContactValue(lead.whatsapp || "");
+    setContactError("");
+    openDialog("contact");
+  }
+
+  async function saveContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!contactLead || contactSaving) return;
+    const value = contactValue.trim();
+    if (value && !brazilianPhone(value)) {
+      setContactError("Informe um número brasileiro válido com DDD.");
+      return;
+    }
+    setContactSaving(true);
+    setContactError("");
+    try {
+      const { lead } = await fetchJson<{ lead: Lead }>(
+        `/api/leads/${encodeURIComponent(contactLead.id)}`, jsonRequest("PATCH", { whatsapp: value }),
+      );
+      updateLead(lead);
+      setSites((previous) => previous.map((site) => site.leadId === lead.id
+        ? { ...site, lead: { ...site.lead, whatsapp: lead.whatsapp } }
+        : site));
+      dialogRef.current?.close();
+    } catch (error) {
+      setContactError(displayError(error));
+    } finally {
+      setContactSaving(false);
+    }
+  }
+
+  async function saveManualLead(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (contactSaving) return;
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    setContactSaving(true);
+    setContactError("");
+    try {
+      const { lead } = await fetchJson<{ lead: Lead }>("/api/leads", jsonRequest("POST", values));
+      updateLead(lead);
+      setResults((previous) => [lead, ...previous]);
+      dialogRef.current?.close();
+    } catch (failure) {
+      setContactError(displayError(failure));
+    } finally {
+      setContactSaving(false);
+    }
+  }
+
+  function updateFilters<K extends keyof LeadSearch>(key: K, value: LeadSearch[K]) {
+    setFilters((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function updateLead(lead: Lead) {
+    setLeads((previous) => previous.some((item) => item.id === lead.id)
+      ? previous.map((item) => item.id === lead.id ? lead : item)
+      : [lead, ...previous]);
+    setResults((previous) => previous.map((item) => item.id === lead.id ? lead : item));
+  }
+
+  function updateSite(site: DemoSite) {
+    setSites((previous) => previous.some((item) => item.slug === site.slug)
+      ? previous.map((item) => item.slug === site.slug ? site : item)
+      : [site, ...previous]);
+  }
+
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSearching(true);
+    try {
+      const data = await fetchJson<{ leads: Lead[]; source: LeadSource }>(
+        "/api/leads/search", jsonRequest("POST", filters),
+      );
+      setResults(data.leads);
+      setCurrentSearch(filters);
+      setSource(data.source);
+      setLeads((previous) => {
+        const merged = new Map(previous.map((lead) => [lead.id, lead]));
+        data.leads.forEach((lead) => merged.set(lead.id, lead));
+        return [...merged.values()];
+      });
+    } catch (failure) {
+      setError(displayError(failure));
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function generate(id: string) {
+    if (generating.current) return;
+    const lead = leads.find((item) => item.id === id);
+    if (lead?.siteSlug && sites.some((site) => site.slug === lead.siteSlug)) {
+      go({ view: "editor", slug: lead.siteSlug });
+      return;
+    }
+    generating.current = true;
+    setBusyId(id);
+    setError("");
+    try {
+      const data = await fetchJson<{ site: DemoSite; lead?: Lead }>("/api/sites", jsonRequest("POST", { leadId: id }));
+      updateSite(data.site);
+      if (data.lead) updateLead(data.lead);
+      else if (lead) {
+        updateLead({ ...lead, siteSlug: data.site.slug, stage: lead.stage === "found" ? "generated" : lead.stage });
+      }
+      go({ view: "editor", slug: data.site.slug });
+    } catch (failure) {
+      setError(displayError(failure));
+    } finally {
+      generating.current = false;
+      setBusyId(undefined);
+    }
+  }
+
+  async function move(id: string, stage: Stage) {
+    setError("");
+    try {
+      const data = await fetchJson<{ lead: Lead }>(`/api/leads/${encodeURIComponent(id)}`, jsonRequest("PATCH", { stage }));
+      updateLead(data.lead);
+    } catch (failure) {
+      setError(displayError(failure));
+      throw failure;
+    }
+  }
+
+  async function signOut() {
+    setError("");
+    try {
+      const response = await fetch("/api/session", { method: "DELETE" });
+      if (!response.ok) throw new Error("Não foi possível sair. Tente novamente.");
+      window.location.assign("/acesso");
+    } catch (failure) {
+      dialogRef.current?.close();
+      setError(displayError(failure));
+    }
+  }
+
+  function action(lead: Lead) {
+    return (
+      <button
+        type="button"
+        className={styles.generate}
+        onClick={() => void generate(lead.id)}
+        disabled={Boolean(busyId)}
+        aria-label={lead.siteSlug ? `Editar site de ${lead.name}` : `Gerar site demonstração para ${lead.name}`}
+      >
+        {busyId === lead.id ? <LoaderCircle className={styles.spin} size={15} /> : lead.siteSlug ? <Globe2 size={15} /> : <Sparkles size={15} />}
+        {busyId === lead.id ? "Gerando…" : lead.siteSlug ? "Editar site" : "Gerar site demonstração"}
+      </button>
+    );
+  }
+
+  const navView = screen.view === "editor" ? "sites" : screen.view;
+  const activeLabel = LINKS.find(({ view }) => view === navView)?.label;
+  const editedSite = screen.view === "editor" ? sites.find(({ slug }) => slug === screen.slug) : undefined;
+  const currentSiteLead = editedSite && leads.find((lead) => lead.id === editedSite.leadId);
+  const opportunities = leads.filter((lead) => lead.digitalStatus !== "active").length;
+
+  return (
+    <div className={styles.shell}>
+      {mobileNav && <button type="button" className={styles.scrim} aria-label="Fechar navegação" onClick={() => setMobileNav(false)} />}
+      <aside className={`${styles.sidebar} ${mobileNav ? styles.sidebarOpen : ""}`}>
+        <button type="button" className={styles.brand} onClick={() => go({ view: "discover" })}>
+          <Image src="/brand-icon.svg" alt="" width={36} height={36} priority />
+          <span>Rastro<span>Lead</span></span>
+        </button>
+        <nav aria-label="Navegação principal" className={styles.navigation}>
+          <span className={styles.navLabel}>Workspace</span>
+          {LINKS.map(({ view, label, icon: Icon }) => (
+            <button key={view} type="button" aria-current={view === navView ? "page" : undefined} className={styles.navItem} onClick={() => go({ view })}>
+              <Icon size={19} strokeWidth={1.8} />{label}
+            </button>
+          ))}
+          <span className={styles.navLabel}>Preferências</span>
+          <button type="button" className={styles.navItem} onClick={() => openDialog("settings")}>
+            <Settings2 size={19} strokeWidth={1.8} />Configurações
+          </button>
+        </nav>
+        <div className={styles.sidebarBottom}>
+          <div className={styles.connection}>
+            <span className={styles.connectionIcon}>{source === "demo" ? <Radar size={18} strokeWidth={1.9} /> : <Globe2 size={18} strokeWidth={1.9} />}</span>
+            <strong>{source === "demo" ? "Modo demonstração" : "Google Places"}</strong>
+            <p>{source === "demo" ? "Explore usando dados de exemplo." : "Busca de negócios conectada."}</p>
+            <button type="button" onClick={() => openDialog("settings")}>Ver integrações</button>
+          </div>
+        </div>
+      </aside>
+
+      <div className={styles.workspace}>
+        <header className={styles.topbar}>
+          <div className={styles.breadcrumb}>
+            <button type="button" className={`${styles.iconButton} ${styles.mobileMenu}`} aria-expanded={mobileNav} aria-label="Abrir navegação" onClick={() => setMobileNav(!mobileNav)}><Menu size={22} /></button>
+            <span className={styles.breadcrumbRoot}>Workspace</span>
+            <ChevronRight className={styles.breadcrumbDivider} size={14} />
+            <strong>{activeLabel}</strong>
+          </div>
+          <div className={styles.topActions}>
+            <button type="button" className={styles.iconButton} aria-label="Ajuda" title="Ajuda" onClick={() => openDialog("help")}><CircleHelp size={20} strokeWidth={1.7} /></button>
+            <span className={styles.topDivider} />
+            <button type="button" className={styles.profile} aria-label="Meu workspace" onClick={() => openDialog("profile")}>
+              <span className={styles.avatar}>RL</span>
+              <span className={styles.profileLabel}>Meu workspace</span>
+              <ChevronDown className={styles.profileLabel} size={15} />
+            </button>
+          </div>
+        </header>
+
+        <main className={styles.main}>
+          {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" aria-label="Dispensar aviso" onClick={() => setError("")}><X size={17} /></button></div>}
+          {screen.view === "discover" && (
+            <>
+              <div className={styles.pageHeader}>
+                <div>
+                  <h1>Descobrir leads</h1>
+                  <p>Encontre negócios locais e transforme sua presença digital em oportunidades.</p>
+                </div>
+                <div className={styles.pageActions}>
+                  <button type="button" className={styles.secondaryButton} onClick={() => go({ view: "pipeline" })}>
+                    <Columns3 size={16} strokeWidth={1.8} /> Ver pipeline
+                  </button>
+                  <button type="button" className={styles.secondaryButton} onClick={() => {
+                    setContactError("");
+                    openDialog("manual");
+                  }}><MessageCircle size={16} /> Cadastrar lead</button>
+                </div>
+              </div>
+
+              <section className={styles.hero} aria-label="Radar de oportunidades">
+                <div className={styles.heroArt} aria-hidden="true" />
+                <div className={styles.heroContents}>
+                  <span className={styles.heroLabel}><Radar size={15} /> Radar de oportunidades</span>
+                  <h2>Seu próximo cliente<br />está mais perto.</h2>
+                  <p>Encontre empresas, crie prévias de sites e faça abordagens personalizadas.</p>
+                </div>
+              </section>
+
+              <div className={styles.metrics} aria-label="Resumo do workspace">
+                <Metric icon={<UsersRound size={21} strokeWidth={1.8} />} tone="metricPurple" label="Leads encontrados" value={leads.length} />
+                <Metric icon={<Radar size={21} strokeWidth={1.8} />} tone="metricOrange" label="Oportunidades digitais" value={opportunities} />
+                <Metric icon={<Globe2 size={21} strokeWidth={1.8} />} tone="metricMint" label="Sites gerados" value={sites.length} />
+              </div>
+
+              <form className={styles.filters} onSubmit={search} aria-label="Buscar negócios locais">
+                <label>
+                  <span>Segmento</span>
+                  <span className={styles.field}><Search size={16} /><input type="search" value={filters.niche} onChange={(event) => updateFilters("niche", event.target.value)} list="niche-suggestions" placeholder="Ex. pet shop, academia" maxLength={100} /></span>
+                </label>
+                <datalist id="niche-suggestions">{nicheSuggestions.map((niche) => <option key={niche} value={niche} />)}</datalist>
+                <label>
+                  <span>Localização</span>
+                  <span className={styles.field}><MapPin size={17} /><input value={filters.location} onChange={(event) => updateFilters("location", event.target.value)} placeholder="Cidade, bairro ou CEP" maxLength={160} required /></span>
+                </label>
+                <label>
+                  <span>Raio</span>
+                  <span className={styles.field}><select value={filters.radius} onChange={(event) => updateFilters("radius", Number(event.target.value))}>
+                    {[1, 3, 5, 10, 20, 30, 50].map((radius) => <option key={radius} value={radius}>{radius} km</option>)}
+                  </select><ChevronDown size={15} /></span>
+                </label>
+                <label>
+                  <span>Presença digital</span>
+                  <span className={styles.field}><select value={filters.status} onChange={(event) => updateFilters("status", event.target.value as LeadSearch["status"])}>
+                    <option value="all">Todos os status</option>
+                    <option value="no-site">Apenas sem site</option>
+                    <option value="social">Só redes sociais</option>
+                    <option value="outdated">Site lento ou HTTP</option>
+                    <option value="active">Site com HTTPS</option>
+                  </select><ChevronDown size={15} /></span>
+                </label>
+                <button type="submit" className={styles.primaryButton} disabled={searching || loading}>
+                  {searching ? <LoaderCircle size={17} className={styles.spin} /> : <Search size={17} strokeWidth={2} />}
+                  {searching ? "Buscando…" : "Buscar leads"}
+                </button>
+              </form>
+
+              <section aria-labelledby="results-heading" className={styles.results}>
+                <div className={styles.resultsHeader}>
+                  <div>
+                    <div className={styles.resultsTitle}>
+                      <h2 id="results-heading">Resultados da busca</h2>
+                      {!loading && <span>{results.length}</span>}
+                    </div>
+                    <p aria-live="polite">
+                      {loading ? "Carregando negócios…" :
+                        currentSearch === DEFAULT_SEARCH && source === "google" ? "Empresas já encontradas no workspace" :
+                        `Empresas em ${currentSearch.location}`}
+                    </p>
+                  </div>
+                  <div className={styles.viewToggle} aria-label="Visualização dos resultados">
+                    <button type="button" title="Tabela" aria-label="Ver como tabela" aria-pressed={listMode === "table"} onClick={() => setListMode("table")}><List size={18} strokeWidth={2} /></button>
+                    <button type="button" title="Cards" aria-label="Ver como cards" aria-pressed={listMode === "cards"} onClick={() => setListMode("cards")}><Grid2X2 size={16} strokeWidth={1.9} /></button>
+                  </div>
+                </div>
+                {results.length === 0 ? (
+                  <div className={styles.empty} aria-live="polite">
+                    <span>{loading ? <LoaderCircle size={24} className={styles.spin} /> : <Search size={24} />}</span>
+                    <h3>{loading ? "Carregando leads" : "Nenhum lead encontrado"}</h3>
+                    {!loading && <p>Informe a região e o segmento ou amplie o raio da busca.</p>}
+                  </div>
+                ) : (
+                  <div className={listMode === "cards" ? styles.cardMode : ""}>
+                    {listMode === "table" && <div className={styles.tableWrap}>
+                      <table className={styles.table}>
+                        <thead><tr><th scope="col">Empresa</th><th scope="col">Endereço e contato</th><th scope="col">Avaliação</th><th scope="col">Status digital</th><th scope="col">Ação</th></tr></thead>
+                        <tbody>{results.map((lead) => (
+                          <tr key={lead.id}>
+                            <td><Company lead={lead} /></td>
+                            <td><Contact lead={lead} onEdit={editContact} /></td>
+                            <td><Rating lead={lead} /></td>
+                            <td><Status lead={lead} /></td>
+                            <td>{action(lead)}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>}
+                    <div className={styles.cards}>{results.map((lead) => (
+                      <article key={lead.id} className={styles.card}>
+                        <Company lead={lead} />
+                        <Contact lead={lead} onEdit={editContact} />
+                        <div className={styles.cardMeta}><Rating lead={lead} /><Status lead={lead} /></div>
+                        {action(lead)}
+                      </article>
+                    ))}</div>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+          {screen.view === "pipeline" && <Pipeline leads={leads} onStageChange={move} onGenerate={generate} onOpenSite={(slug) => go({ view: "editor", slug })} busyId={busyId} />}
+          {screen.view === "sites" && <SitesOverview sites={sites} onOpenSite={(slug) => go({ view: "editor", slug })} onDiscover={() => go({ view: "discover" })} />}
+          {screen.view === "editor" && (editedSite ?
+            <SiteEditor key={editedSite.slug} site={currentSiteLead ? { ...editedSite, lead: { ...editedSite.lead, stage: currentSiteLead.stage } } : editedSite} onSiteChange={updateSite} onBack={() => go({ view: "sites" })} onMarkSent={(id) => move(id, "sent")} /> :
+            <div className={styles.empty} aria-live="polite"><h1>{loading ? "Carregando site…" : "Prévia indisponível"}</h1><button type="button" className={styles.secondaryButton} onClick={() => go({ view: "sites" })}>Voltar para sites</button></div>
+          )}
+        </main>
+      </div>
+
+      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="dialog-title" onClick={(event) => {
+        if (event.target === event.currentTarget) dialogRef.current?.close();
+      }}>
+        <div className={styles.dialogBody}>
+          <div className={styles.dialogHeading}>
+            <h2 id="dialog-title">{dialog === "settings" ? "Integrações" : dialog === "help" ? "Como usar o RastroLead" : dialog === "contact" ? "WhatsApp do estabelecimento" : dialog === "manual" ? "Cadastrar lead" : "Meu workspace"}</h2>
+            <button type="button" className={styles.iconButton} aria-label="Fechar" onClick={() => dialogRef.current?.close()}><X size={20} /></button>
+          </div>
+          {dialog === "settings" && <>
+            <div className={styles.integration}><MapPin size={20} /><div><strong>Google Places</strong><small>{googleEnabled ? "Chave configurada" : "Usando dados de demonstração"}</small></div></div>
+            <div className={styles.integration}><Gauge size={20} /><div><strong>Google PageSpeed</strong><small>{pagespeedEnabled ? "Auditoria de desempenho habilitada" : "Auditoria de desempenho opcional"}</small></div></div>
+            <div className={styles.integration}><Sparkles size={20} /><div><strong>OpenAI</strong><small>{aiEnabled ? "Chave configurada" : "Usando textos por segmento"}</small></div></div>
+            <div className={styles.integration}><Phone size={20} /><div><strong>WhatsApp</strong><small>Links diretos com mensagem pronta</small></div></div>
+            <p>Configure as integrações no ambiente do servidor.</p>
+          </>}
+          {dialog === "help" && <ol className={styles.helpList}>
+            <li>Busque empresas pelo segmento, região e presença digital.</li>
+            <li>Gere um site demonstração, ajuste a prévia e publique o link.</li>
+            <li>Copie a abordagem que preferir e acompanhe a venda no pipeline.</li>
+          </ol>}
+          {dialog === "contact" && contactLead && (
+            <form className={styles.contactForm} onSubmit={saveContact}>
+              <p>Informe o número com WhatsApp que você confirmou com {contactLead.name}.</p>
+              {brazilianPhone(contactLead.phone) && !contactLead.whatsapp && <small>Telefone no Google Places: {contactLead.phone}</small>}
+              <label>WhatsApp com DDD
+                <input type="tel" value={contactValue} onChange={(event) => setContactValue(event.target.value)}
+                  placeholder="(11) 9XXXX-XXXX" maxLength={40} />
+              </label>
+              {contactLead.whatsapp && <small>Para remover o atalho, deixe o campo vazio e salve.</small>}
+              {contactError && <p role="alert">{contactError}</p>}
+              <button className={styles.primaryButton} disabled={contactSaving || (!contactLead.whatsapp && !contactValue.trim())}>Salvar contato</button>
+            </form>
+          )}
+          {dialog === "manual" && (
+            <form className={styles.contactForm} onSubmit={saveManualLead}>
+              <p>Cadastre uma empresa real e use o número que você confirmou com ela.</p>
+              <label>Nome da empresa<input name="name" required maxLength={120} /></label>
+              <label>Segmento<input name="category" required maxLength={100} list="niche-suggestions" /></label>
+              <label>Cidade<input name="city" required maxLength={120} /></label>
+              <label>Endereço (opcional)<input name="address" maxLength={220} /></label>
+              <label>WhatsApp com DDD<input name="whatsapp" type="tel" required maxLength={40} placeholder="(11) 9XXXX-XXXX" /></label>
+              {contactError && <p role="alert">{contactError}</p>}
+              <button className={styles.primaryButton} disabled={contactSaving}>Salvar lead</button>
+            </form>
+          )}
+          {dialog === "profile" && <>
+            <p>{accessEnabled ? "O acesso à operação está protegido por senha." : "Acesso local sem senha configurada."}</p>
+            {accessEnabled && <button type="button" className={styles.secondaryButton} onClick={() => void signOut()}><LogOut size={17} /> Sair</button>}
+          </>}
+        </div>
+      </dialog>
+    </div>
+  );
+}

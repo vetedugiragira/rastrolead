@@ -1,0 +1,56 @@
+.activation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: clamp(28px, 7vw, 68px) max(24px, 7vw);
+  background: #19152d;
+  color: #f4f2fa;
+  font-family: Arial, Helvetica, sans-serif;
+  scroll-margin-top: 20px;
+}
+
+.icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #594a75;
+  border-radius: 12px;
+  color: #d3c0ff;
+}
+
+.text {
+  flex: 1;
+  max-width: 620px;
+  min-width: min(100%, 240px);
+}
+
+.text h2 { margin: 0 0 5px; font-size: clamp(22px, 4vw, 38px); line-height: 1.1; letter-spacing: -.035em; }
+.text p { margin: 0; color: #d5cce6; font-size: 15px; line-height: 1.55; }
+
+.activation button, .activation a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 45px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: #d6c8ff;
+  color: #22163f;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.activation button:hover, .activation a:hover { background: #e7deff; }
+.activation button:focus-visible, .activation a:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+
+@media (max-width: 545px) {
+  .activation { align-items: flex-start; justify-content: flex-start; }
+  .text { flex: 1 0 calc(100% - 75px); min-width: 0; }
+}

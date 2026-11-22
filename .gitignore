@@ -1,0 +1,8 @@
+/node_modules/
+/.next/
+/.rastrolead/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
