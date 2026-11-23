@@ -41,7 +41,7 @@ export function BusinessPreview({ site, mode = "desktop", embedded = false }: Bu
   const photo = lead.photos?.find((item) => safeImageUrl(item.url) === heroImage);
   const whatsApp = whatsappLink(lead);
   const directions = safeWebUrl(lead.mapsUrl)
-    || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lead.address || lead.name)}`;
+    || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([lead.address || lead.name, lead.city].filter(Boolean).join(", "))}`;
   const Rating = isExample ? "div" : "a";
   const colors = {
     "--business-primary": site.primaryColor,
@@ -149,7 +149,7 @@ export function BusinessPreview({ site, mode = "desktop", embedded = false }: Bu
         <div className={styles.contactOptions}>
           <div>
             <MapPin aria-hidden="true" size={21} />
-            <div><h3>{isExample ? "Endereço de exemplo" : "Endereço"}</h3><p>{lead.address || lead.city}</p></div>
+            <div><h3>{isExample ? "Endereço de exemplo" : lead.address ? "Endereço" : "Cidade"}</h3><p>{lead.address || lead.city}</p></div>
           </div>
           {lead.hours?.length ? (
             <div>

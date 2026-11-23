@@ -420,3 +420,5 @@
 .contactForm button { justify-self: start; }
 
 .pageActions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.contactFormActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

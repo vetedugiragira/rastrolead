@@ -252,6 +252,9 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
   async function saveManualLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (contactSaving) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const createPreview = submitter instanceof HTMLButtonElement && submitter.value === "preview";
+    if (createPreview && generating.current) return;
     const values = Object.fromEntries(new FormData(event.currentTarget));
     setContactSaving(true);
     setContactError("");
@@ -260,6 +263,7 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
       updateLead(lead);
       setResults((previous) => [lead, ...previous]);
       dialogRef.current?.close();
+      if (createPreview) await generate(lead.id, lead);
     } catch (failure) {
       setContactError(displayError(failure));
     } finally {
@@ -307,9 +311,9 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
     }
   }
 
-  async function generate(id: string) {
+  async function generate(id: string, newLead?: Lead) {
     if (generating.current) return;
-    const lead = leads.find((item) => item.id === id);
+    const lead = newLead ?? leads.find((item) => item.id === id);
     if (lead?.siteSlug && sites.some((site) => site.slug === lead.siteSlug)) {
       go({ view: "editor", slug: lead.siteSlug });
       return;
@@ -326,7 +330,8 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
       }
       go({ view: "editor", slug: data.site.slug });
     } catch (failure) {
-      setError(displayError(failure));
+      const message = displayError(failure);
+      setError(newLead ? `O lead foi salvo. A prévia não pôde ser criada. ${message}` : message);
     } finally {
       generating.current = false;
       setBusyId(undefined);
@@ -439,7 +444,7 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                   <button type="button" className={styles.secondaryButton} onClick={() => go({ view: "pipeline" })}>
                     <Columns3 size={16} strokeWidth={1.8} /> Ver pipeline
                   </button>
-                  <button type="button" className={styles.secondaryButton} onClick={() => {
+                  <button type="button" className={styles.secondaryButton} disabled={loading || Boolean(busyId)} onClick={() => {
                     setContactError("");
                     openDialog("manual");
                   }}><MessageCircle size={16} /> Cadastrar lead</button>
@@ -591,13 +596,18 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
           {dialog === "manual" && (
             <form className={styles.contactForm} onSubmit={saveManualLead}>
               <p>Cadastre uma empresa real e use o número que você confirmou com ela.</p>
-              <label>Nome da empresa<input name="name" required maxLength={120} /></label>
+              <label>Nome real da empresa<input name="name" required maxLength={120} /></label>
               <label>Segmento<input name="category" required maxLength={100} list="niche-suggestions" /></label>
               <label>Cidade<input name="city" required maxLength={120} /></label>
               <label>Endereço (opcional)<input name="address" maxLength={220} /></label>
-              <label>WhatsApp com DDD<input name="whatsapp" type="tel" required maxLength={40} placeholder="(11) 9XXXX-XXXX" /></label>
+              <label>WhatsApp confirmado com DDD<input name="whatsapp" type="tel" required maxLength={40} placeholder="(11) 9XXXX-XXXX" /></label>
               {contactError && <p role="alert">{contactError}</p>}
-              <button className={styles.primaryButton} disabled={contactSaving}>Salvar lead</button>
+              <div className={styles.contactFormActions}>
+                <button type="submit" className={styles.secondaryButton} disabled={contactSaving}>Salvar lead</button>
+                <button type="submit" value="preview" className={styles.primaryButton} disabled={contactSaving || Boolean(busyId)}>
+                  <Sparkles size={16} /> Salvar e criar prévia
+                </button>
+              </div>
             </form>
           )}
           {dialog === "profile" && <>

@@ -16,8 +16,8 @@ Abra [http://localhost:3000](http://localhost:3000). Para verificar o projeto, e
 ## Testar o fluxo
 
 1. Abra **Descobrir leads**. Use segmento, cidade, bairro ou CEP, raio e presença digital para refinar a busca.
-2. Clique em **Gerar site demonstração**. Edite os textos, as cores e a imagem. Alterne entre desktop e celular.
-3. No painel Visual, selecione uma foto vinculada ao estabelecimento pelo Google Places ou envie uma foto própria em JPG, PNG ou WebP de até 4 MB. Publique a prévia e copie o link. Abra-o em outra aba e clique em **Solicitar ativação** para ver o pedido no painel de sites.
+2. Clique em **Gerar site demonstração**. Para um cadastro manual, preencha nome real, segmento, cidade e WhatsApp confirmado em **Cadastrar lead** e escolha **Salvar e criar prévia**. Edite os textos e as cores e alterne entre desktop e celular.
+3. No painel Visual, selecione uma foto vinculada ao estabelecimento pelo Google Places ou envie uma foto real da fachada ou do interior em JPG, PNG ou WebP de até 4 MB. Publique a prévia e copie o link. Abra-o em outra aba e clique em **Solicitar ativação** para ver o pedido no painel de sites.
 4. Copie uma das abordagens para WhatsApp, Instagram ou e-mail. Registre o envio e mova o lead pelo Kanban.
 
 ## Integrações

@@ -452,20 +452,11 @@ export function SiteEditor({ site, onSiteChange, onBack, onMarkSent }: SiteEdito
             )}
             {tab === "style" && (
               <>
-                <p className={styles.editorIntro}>Tema selecionado <strong>{themeLabels[draft.theme]}</strong></p>
-                <div className={styles.colorOptions}>
-                  <label className={styles.field}>Cor principal
-                    <input type="color" value={draft.primaryColor} onChange={(event) => update("primaryColor", event.target.value)} />
-                  </label>
-                  <label className={styles.field}>Cor de destaque
-                    <input type="color" value={draft.accentColor} onChange={(event) => update("accentColor", event.target.value)} />
-                  </label>
-                </div>
                 <p className={styles.editorIntro}>
                   {isEstablishmentPhoto(draft) ? "Foto do estabelecimento selecionada." :
-                    "Adicione uma foto do próprio estabelecimento para publicar."}
+                    "Envie uma foto real da fachada ou do interior para publicar a prévia."}
                 </p>
-                <label className={styles.field}>Enviar foto do estabelecimento
+                <label className={styles.field}>Foto da fachada ou do interior
                   <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
@@ -473,6 +464,7 @@ export function SiteEditor({ site, onSiteChange, onBack, onMarkSent }: SiteEdito
                       if (file) void uploadPhoto(file);
                     }} />
                 </label>
+                <p className={styles.editorIntro}>JPG, PNG ou WebP de até 4 MB.</p>
                 {uploading && <p role="status">Enviando foto…</p>}
                 {!!draft.lead.photos?.length && (
                   <label className={styles.field}>Fotos da empresa
@@ -485,6 +477,15 @@ export function SiteEditor({ site, onSiteChange, onBack, onMarkSent }: SiteEdito
                     </select>
                   </label>
                 )}
+                <p className={styles.editorIntro}>Tema selecionado <strong>{themeLabels[draft.theme]}</strong></p>
+                <div className={styles.colorOptions}>
+                  <label className={styles.field}>Cor principal
+                    <input type="color" value={draft.primaryColor} onChange={(event) => update("primaryColor", event.target.value)} />
+                  </label>
+                  <label className={styles.field}>Cor de destaque
+                    <input type="color" value={draft.accentColor} onChange={(event) => update("accentColor", event.target.value)} />
+                  </label>
+                </div>
               </>
             )}
             {tab === "outreach" && (
