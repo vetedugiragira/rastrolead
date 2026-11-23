@@ -1,15 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { brazilianPhone } from "@/lib/contact";
-import { ensureDemoLeads, getLeadSource } from "@/lib/leads";
+import { isGooglePlacesConfigured } from "@/lib/leads";
 import { listLeads, putLeads } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  ensureDemoLeads();
-  const source = getLeadSource();
-  return Response.json({ leads: listLeads(source), source });
+  const source = isGooglePlacesConfigured() ? "google" : "unconfigured";
+  return Response.json({ leads: listLeads(), source });
 }
 
 

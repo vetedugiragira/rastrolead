@@ -1,5 +1,4 @@
-import { searchDemoLeads } from "@/lib/demo-leads";
-import { getLeadSource, parseLeadSearch } from "@/lib/leads";
+import { parseLeadSearch } from "@/lib/leads";
 import { GooglePlacesError, searchGoogleLeads } from "@/lib/places";
 import { putLeads } from "@/lib/store";
 
@@ -14,10 +13,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const source = getLeadSource();
   try {
-    const leads = source === "google" ? await searchGoogleLeads(search) : searchDemoLeads(search);
-    return Response.json({ leads: putLeads(leads), source });
+    const leads = await searchGoogleLeads(search);
+    return Response.json({ leads: putLeads(leads), source: "google" });
   } catch (error) {
     if (error instanceof GooglePlacesError) {
       return Response.json({ error: error.message }, { status: error.status });

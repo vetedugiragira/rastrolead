@@ -3,24 +3,34 @@
 import Image from "next/image";
 import {
   Building2, ChevronDown, ChevronRight, CircleHelp, Columns3, Globe2, Grid2X2,
-  Leaf, List, LoaderCircle, LogOut, MapPin, Menu, MessageCircle, Phone, Radar, Search, Settings2,
-  Gauge, ShoppingBag, ShoppingBasket, Sparkles, Star, Store, UsersRound, Utensils, Wrench, X,
+  Leaf, List, FileText, LoaderCircle, LogOut, MapPin, Menu, MessageCircle, Phone, Radar, Search, Settings2,
+  Gauge, ShoppingBag, ShoppingBasket, SlidersHorizontal, Sparkles, Star, Store, UsersRound, Utensils, Wrench, X,
 } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { brazilianPhone, whatsappLink } from "@/lib/contact";
+import { brazilianPhone, businessWhatsApp, whatsappLink } from "@/lib/contact";
 import { nicheSuggestions } from "@/lib/niches";
-import type { DemoSite, DigitalStatus, Lead, LeadSearch, LeadSource, Stage } from "@/lib/types";
-import { Pipeline, SiteEditor, SitesOverview } from "./workflow";
+import type { DemoSite, DigitalStatus, Lead, LeadSearch, Stage } from "@/lib/types";
+import { MessageTemplates } from "./message-templates";
+import { Messages, Pipeline, SiteEditor, SitesOverview } from "./workflow";
 import styles from "./dashboard.module.css";
 
-type Screen = { view: "discover" | "pipeline" | "sites" } | { view: "editor"; slug: string };
+type Screen = { view: "discover" | "pipeline" | "sites" | "messages" | "templates" } | { view: "editor"; slug: string };
 type Interpretation = { filters: LeadSearch; source: "openai" | "local" };
+type ContactFilter = "all" | "phone" | "whatsapp" | "none";
+type ListFilters = {
+  location: string;
+  category: string;
+  status: LeadSearch["status"];
+  contact: ContactFilter;
+};
 
 const LINKS = [
   { view: "discover", label: "Descobrir leads", icon: Radar },
   { view: "pipeline", label: "Pipeline", icon: Columns3 },
   { view: "sites", label: "Sites de demonstração", icon: Globe2 },
+  { view: "messages", label: "Gerador de abordagem", icon: MessageCircle },
+  { view: "templates", label: "Mensagens", icon: FileText },
 ] as const;
 
 const STATUS_LABEL: Record<DigitalStatus, string> = {
@@ -37,9 +47,31 @@ const DEFAULT_SEARCH: LeadSearch = {
   status: "all",
 };
 
+const EMPTY_LIST_FILTERS: ListFilters = { location: "", category: "", status: "all", contact: "all" };
+
+function locationWords(value: string) {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase("pt-BR").split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function matchesListFilters(lead: Lead, filters: ListFilters, location: string[]) {
+  if (filters.status !== "all" && lead.digitalStatus !== filters.status) return false;
+  if (filters.category && lead.category !== filters.category) return false;
+  if (location.length) {
+    const words = locationWords(`${lead.city} ${lead.address}`);
+    if (!location.every((term) => words.some((word) => term.length <= 2 ? word === term : word.startsWith(term)))) return false;
+  }
+  const hasPhone = Boolean(lead.phone?.trim());
+  const hasWhatsApp = Boolean(whatsappLink(lead));
+  if (filters.contact === "phone") return hasPhone;
+  if (filters.contact === "whatsapp") return hasWhatsApp;
+  if (filters.contact === "none") return !hasPhone && !hasWhatsApp;
+  return true;
+}
+
 function readScreen(): Screen {
   const hash = window.location.hash.slice(1);
-  if (hash === "pipeline" || hash === "sites") return { view: hash };
+  if (hash === "pipeline" || hash === "sites" || hash === "messages" || hash === "templates") return { view: hash };
   if (hash.startsWith("site/") && /^site\/[a-z0-9-]+$/.test(hash)) {
     return { view: "editor", slug: hash.slice(5) };
   }
@@ -104,29 +136,34 @@ function googleMapsUrl(lead: Lead) {
 }
 
 function Contact({ lead, onEdit }: { lead: Lead; onEdit: (lead: Lead) => void }) {
-  const whatsapp = whatsappLink(lead);
+  const whatsapp = businessWhatsApp(lead);
   const phone = lead.source === "google" ? brazilianPhone(lead.phone) : undefined;
   const mapUrl = googleMapsUrl(lead);
   return (
     <div className={styles.contact}>
       <span>{lead.address || lead.city || "Endereço não informado"}</span>
-      {lead.source !== "demo" ? (
-        <div className={styles.contactActions}>
-          {whatsapp
-            ? <a className={styles.whatsappLink} href={whatsapp} target="_blank" rel="noopener noreferrer">
-                <MessageCircle size={13} /> WhatsApp
+      {lead.source === "google" && (
+        lead.phone
+          ? phone
+            ? <a className={styles.businessPhone} href={`tel:+${phone}`} aria-label={`Ligar para ${lead.name} pelo número do Google Places ${lead.phone}`}>
+                <Phone size={13} aria-hidden="true" /> {lead.phone} <small>Google Places</small>
               </a>
-            : phone && <span className={styles.phone}><Phone size={12} /> {lead.phone} (Google)</span>}
-          <button type="button" className={styles.contactEdit} onClick={() => onEdit(lead)}>
-            {whatsapp ? "Corrigir WhatsApp" : "Adicionar WhatsApp"}
-          </button>
-          {mapUrl && (
-            <a className={styles.mapsLink} href={mapUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${lead.name} no Google Maps`}>
-              <MapPin size={12} aria-hidden="true" /> Ver no Google Maps
-            </a>
-          )}
-        </div>
-      ) : <small className={styles.secondary}>Exemplo sem WhatsApp</small>}
+            : <span className={styles.phone}>{lead.phone} (Google Places)</span>
+          : <small className={styles.secondary}>Telefone indisponível no Google Places</small>
+      )}
+      <div className={styles.contactActions}>
+        {whatsapp && <a className={styles.whatsappLink} href={whatsapp.href} target="_blank" rel="noopener noreferrer">
+          <MessageCircle size={13} aria-hidden="true" /> {whatsapp.confirmed ? "Abrir WhatsApp" : "Tentar WhatsApp (a confirmar)"}
+        </a>}
+        <button type="button" className={styles.contactEdit} onClick={() => onEdit(lead)}>
+          {whatsapp?.confirmed ? "Corrigir WhatsApp" : whatsapp ? "Confirmar WhatsApp" : "Adicionar WhatsApp"}
+        </button>
+        {mapUrl && (
+          <a className={styles.mapsLink} href={mapUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${lead.name} no Google Maps`}>
+            <MapPin size={12} aria-hidden="true" /> Ver no Google Maps
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -167,10 +204,10 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
   const [screen, setScreen] = useState<Screen>({ view: "discover" });
   const [leads, setLeads] = useState<Lead[]>([]);
   const [results, setResults] = useState<Lead[]>([]);
+  const [listFilters, setListFilters] = useState<ListFilters>(EMPTY_LIST_FILTERS);
   const [sites, setSites] = useState<DemoSite[]>([]);
   const [filters, setFilters] = useState<LeadSearch>(DEFAULT_SEARCH);
   const [currentSearch, setCurrentSearch] = useState(DEFAULT_SEARCH);
-  const [source, setSource] = useState<LeadSource>(googleEnabled ? "google" : "demo");
   const [prompt, setPrompt] = useState("");
   const [interpreting, setInterpreting] = useState(false);
   const [interpretationNotice, setInterpretationNotice] = useState<{ text: string; error?: boolean }>();
@@ -203,14 +240,13 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
     let mounted = true;
     async function load() {
       const [leadData, siteData] = await Promise.allSettled([
-        fetchJson<{ leads: Lead[]; source: LeadSource }>("/api/leads"),
+        fetchJson<{ leads: Lead[] }>("/api/leads"),
         fetchJson<{ sites: DemoSite[] }>("/api/sites"),
       ]);
       if (!mounted) return;
       if (leadData.status === "fulfilled") {
         setLeads(leadData.value.leads);
         setResults(leadData.value.leads);
-        if (leadData.value.source) setSource(leadData.value.source);
       } else {
         setError(displayError(leadData.reason));
       }
@@ -342,12 +378,12 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
     setError("");
     setSearching(true);
     try {
-      const data = await fetchJson<{ leads: Lead[]; source: LeadSource }>(
+      const data = await fetchJson<{ leads: Lead[] }>(
         "/api/leads/search", jsonRequest("POST", filters),
       );
       setResults(data.leads);
+      setListFilters(EMPTY_LIST_FILTERS);
       setCurrentSearch(filters);
-      setSource(data.source);
       setLeads((previous) => {
         const merged = new Map(previous.map((lead) => [lead.id, lead]));
         data.leads.forEach((lead) => merged.set(lead.id, lead));
@@ -425,6 +461,15 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
     );
   }
 
+  const location = locationWords(listFilters.location);
+  const hasListFilters = location.length > 0 || Boolean(listFilters.category) || listFilters.status !== "all" || listFilters.contact !== "all";
+  const visibleResults = hasListFilters ? results.filter((lead) => matchesListFilters(lead, listFilters, location)) : results;
+  const categories = [...new Set(results.map(({ category }) => category).filter(Boolean))]
+    .sort((first, second) => first.localeCompare(second, "pt-BR"));
+  function updateListFilter<K extends keyof ListFilters>(key: K, value: ListFilters[K]) {
+    setListFilters((previous) => ({ ...previous, [key]: value }));
+  }
+
   const navView = screen.view === "editor" ? "sites" : screen.view;
   const activeLabel = LINKS.find(({ view }) => view === navView)?.label;
   const editedSite = screen.view === "editor" ? sites.find(({ slug }) => slug === screen.slug) : undefined;
@@ -453,9 +498,9 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
         </nav>
         <div className={styles.sidebarBottom}>
           <div className={styles.connection}>
-            <span className={styles.connectionIcon}>{source === "demo" ? <Radar size={18} strokeWidth={1.9} /> : <Globe2 size={18} strokeWidth={1.9} />}</span>
-            <strong>{source === "demo" ? "Modo demonstração" : "Google Places"}</strong>
-            <p>{source === "demo" ? "Explore usando dados de exemplo." : "Busca de negócios conectada."}</p>
+            <span className={styles.connectionIcon}><Globe2 size={18} strokeWidth={1.9} /></span>
+            <strong>Google Places</strong>
+            <p>{googleEnabled ? "Busca de negócios conectada." : "Chave ainda não configurada."}</p>
             <button type="button" onClick={() => openDialog("settings")}>Ver integrações</button>
           </div>
         </div>
@@ -578,44 +623,96 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                     value={filters.minRating ?? ""} onChange={(event) => updateFilters("minRating", event.target.value === "" ? undefined : event.target.valueAsNumber)}
                     placeholder="Todas" /></span>
                 </label>
-                <button type="submit" className={styles.primaryButton} disabled={searching || loading || interpreting}>
+                <button type="submit" className={styles.primaryButton} disabled={!googleEnabled || searching || loading || interpreting}>
                   {searching ? <LoaderCircle size={17} className={styles.spin} /> : <Search size={17} strokeWidth={2} />}
                   {searching ? "Buscando…" : "Buscar leads"}
                 </button>
               </form>
+
+              {!googleEnabled && (
+                <div className={styles.integrationNotice}>
+                  <MapPin size={17} aria-hidden="true" />
+                  <p>Configure o Google Places para buscar empresas. Você já pode cadastrar um lead real manualmente.</p>
+                  <button type="button" className={styles.secondaryButton} onClick={() => openDialog("settings")}>Ver configuração</button>
+                </div>
+              )}
 
               <section aria-labelledby="results-heading" className={styles.results}>
                 <div className={styles.resultsHeader}>
                   <div>
                     <div className={styles.resultsTitle}>
                       <h2 id="results-heading">Resultados da busca</h2>
-                      {!loading && <span>{results.length}</span>}
+                      {!loading && <span role="status">{hasListFilters ? `${visibleResults.length} de ${results.length}` : results.length}</span>}
                     </div>
                     <p aria-live="polite">
                       {loading ? "Carregando negócios…" :
-                        currentSearch === DEFAULT_SEARCH && source === "google" ? "Empresas já encontradas no workspace" :
+                        currentSearch === DEFAULT_SEARCH ? "Empresas salvas no workspace" :
                         `Empresas em ${currentSearch.location}`}
                     </p>
-                    {!loading && source === "demo" && <p className={styles.resultSource}>Busca em dados de demonstração</p>}
-                    {!loading && results.some((lead) => lead.source === "google") && <p className={styles.resultSource}>Dados do Google Maps</p>}
+                    {!loading && visibleResults.some((lead) => lead.source === "google") && <p className={styles.resultSource}>Dados do Google Maps</p>}
                   </div>
                   <div className={styles.viewToggle} aria-label="Visualização dos resultados">
                     <button type="button" title="Tabela" aria-label="Ver como tabela" aria-pressed={listMode === "table"} onClick={() => setListMode("table")}><List size={18} strokeWidth={2} /></button>
                     <button type="button" title="Cards" aria-label="Ver como cards" aria-pressed={listMode === "cards"} onClick={() => setListMode("cards")}><Grid2X2 size={16} strokeWidth={1.9} /></button>
                   </div>
                 </div>
-                {results.length === 0 ? (
+                {results.length > 0 && (
+                  <section className={styles.listFilters} aria-labelledby="filter-results-title">
+                    <div className={styles.listFiltersHeader}>
+                      <h3 id="filter-results-title"><SlidersHorizontal size={16} aria-hidden="true" /> Filtrar lista</h3>
+                      {hasListFilters && <button type="button" onClick={() => setListFilters(EMPTY_LIST_FILTERS)}>Limpar filtros da lista</button>}
+                    </div>
+                    <div className={styles.listFiltersFields}>
+                      <label>
+                        <span>Local na lista</span>
+                        <span className={styles.field}><MapPin size={16} aria-hidden="true" />
+                          <input type="search" value={listFilters.location} onChange={(event) => updateListFilter("location", event.target.value)} placeholder="Cidade, bairro ou UF" />
+                        </span>
+                      </label>
+                      <label>
+                        <span>Segmento na lista</span>
+                        <span className={styles.field}>
+                          <select value={listFilters.category} onChange={(event) => updateListFilter("category", event.target.value)}>
+                            <option value="">Todos os segmentos</option>
+                            {categories.map((category) => <option value={category} key={category}>{category}</option>)}
+                          </select><ChevronDown size={15} aria-hidden="true" />
+                        </span>
+                      </label>
+                      <label>
+                        <span>Presença digital na lista</span>
+                        <span className={styles.field}>
+                          <select value={listFilters.status} onChange={(event) => updateListFilter("status", event.target.value as ListFilters["status"])}>
+                            <option value="all">Todos os status</option>
+                            {Object.entries(STATUS_LABEL).map(([status, label]) => <option value={status} key={status}>{label}</option>)}
+                          </select><ChevronDown size={15} aria-hidden="true" />
+                        </span>
+                      </label>
+                      <label>
+                        <span>Contato na lista</span>
+                        <span className={styles.field}>
+                          <select value={listFilters.contact} onChange={(event) => updateListFilter("contact", event.target.value as ContactFilter)}>
+                            <option value="all">Todos os contatos</option>
+                            <option value="phone">Com telefone comercial</option>
+                            <option value="whatsapp">Com WhatsApp confirmado</option>
+                            <option value="none">Sem telefone ou WhatsApp</option>
+                          </select><ChevronDown size={15} aria-hidden="true" />
+                        </span>
+                      </label>
+                    </div>
+                  </section>
+                )}
+                {visibleResults.length === 0 ? (
                   <div className={styles.empty} aria-live="polite">
                     <span>{loading ? <LoaderCircle size={24} className={styles.spin} /> : <Search size={24} />}</span>
-                    <h3>{loading ? "Carregando leads" : "Nenhum lead encontrado"}</h3>
-                    {!loading && <p>Informe a região e o segmento ou amplie o raio da busca.</p>}
+                    <h3>{loading ? "Carregando leads" : hasListFilters ? "Nenhuma empresa corresponde aos filtros da lista" : currentSearch === DEFAULT_SEARCH ? "Nenhuma empresa salva" : "Nenhum lead encontrado"}</h3>
+                    {!loading && googleEnabled && !hasListFilters && <p>Informe a região e o segmento ou amplie o raio da busca.</p>}
                   </div>
                 ) : (
                   <div className={listMode === "cards" ? styles.cardMode : ""}>
                     {listMode === "table" && <div className={styles.tableWrap}>
                       <table className={styles.table}>
                         <thead><tr><th scope="col">Empresa</th><th scope="col">Endereço e contato</th><th scope="col">Avaliação</th><th scope="col">Status digital</th><th scope="col">Ação</th></tr></thead>
-                        <tbody>{results.map((lead) => (
+                        <tbody>{visibleResults.map((lead) => (
                           <tr key={lead.id}>
                             <td><Company lead={lead} /></td>
                             <td><Contact lead={lead} onEdit={editContact} /></td>
@@ -626,7 +723,7 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                         ))}</tbody>
                       </table>
                     </div>}
-                    <div className={styles.cards}>{results.map((lead) => (
+                    <div className={styles.cards}>{visibleResults.map((lead) => (
                       <article key={lead.id} className={styles.card}>
                         <Company lead={lead} />
                         <Contact lead={lead} onEdit={editContact} />
@@ -640,6 +737,8 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
             </>
           )}
           {screen.view === "pipeline" && <Pipeline leads={leads} onStageChange={move} onGenerate={generate} onOpenSite={(slug) => go({ view: "editor", slug })} busyId={busyId} />}
+          {screen.view === "templates" && <MessageTemplates leads={leads} />}
+          {screen.view === "messages" && <Messages leads={leads} onDiscover={() => go({ view: "discover" })} />}
           {screen.view === "sites" && <SitesOverview sites={sites} onOpenSite={(slug) => go({ view: "editor", slug })} onDiscover={() => go({ view: "discover" })} />}
           {screen.view === "editor" && (editedSite ?
             <SiteEditor key={editedSite.slug} site={currentSiteLead ? { ...editedSite, lead: { ...editedSite.lead, stage: currentSiteLead.stage } } : editedSite} onSiteChange={updateSite} onBack={() => go({ view: "sites" })} onMarkSent={(id) => move(id, "sent")} /> :
@@ -657,11 +756,11 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
             <button type="button" className={styles.iconButton} aria-label="Fechar" onClick={() => dialogRef.current?.close()}><X size={20} /></button>
           </div>
           {dialog === "settings" && <>
-            <div className={styles.integration}><MapPin size={20} /><div><strong>Google Places</strong><small>{googleEnabled ? "Chave configurada" : "Usando dados de demonstração"}</small></div></div>
+            <div className={styles.integration}><MapPin size={20} /><div><strong>Google Places</strong><small>{googleEnabled ? "Chave configurada" : "Chave ainda não configurada"}</small></div></div>
             <div className={styles.integration}><Gauge size={20} /><div><strong>Google PageSpeed</strong><small>{pagespeedEnabled ? "Auditoria de desempenho habilitada" : "Auditoria de desempenho opcional"}</small></div></div>
             <div className={styles.integration}><Sparkles size={20} /><div><strong>OpenAI</strong><small>{aiEnabled ? "Chave configurada" : "Usando textos por segmento"}</small></div></div>
             <div className={styles.integration}><Phone size={20} /><div><strong>WhatsApp</strong><small>Links diretos com mensagem pronta</small></div></div>
-            <p>Configure as integrações no ambiente do servidor.</p>
+            {!googleEnabled && <p>Adicione <code>GOOGLE_PLACES_API_KEY</code> ao arquivo <code>.env.local</code> do projeto com uma chave habilitada para a Places API (New) e reinicie o RastroLead.</p>}
           </>}
           {dialog === "help" && <ol className={styles.helpList}>
             <li>Busque empresas pelo segmento, região e presença digital.</li>

@@ -1,5 +1,4 @@
 import { getLead, getSiteByLeadId, listSites, saveSite } from "../../../lib/store";
-import { ensureDemoLeads } from "../../../lib/leads";
 import { hydrateGoogleLead } from "../../../lib/places";
 import { createDemoSite } from "../../../lib/site";
 
@@ -22,7 +21,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Envie um identificador de lead válido." }, { status: 400 });
   }
 
-  ensureDemoLeads();
   const savedLead = getLead(leadId);
   if (!savedLead) return Response.json({ error: "Lead não encontrado." }, { status: 404 });
 

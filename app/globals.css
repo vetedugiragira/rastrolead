@@ -19,6 +19,25 @@
   --accent-strong: #603ed9;
   --accent-soft: #f0ebff;
   --sidebar-width: 236px;
+
+  --panel-canvas: #100e17;
+  --panel-nav: #15121e;
+  --panel-surface: #1b1826;
+  --panel-raised: #242032;
+  --panel-border: #393248;
+  --panel-ink: #f4effc;
+  --panel-muted: #b9b1c8;
+  --panel-dim: #a39ab4;
+  --panel-accent: #c0adff;
+  --panel-accent-hover: #d9caff;
+  --panel-accent-soft: #302348;
+  --panel-accent-line: #53416e;
+  --panel-button: #7042db;
+  --panel-button-hover: #6135cb;
+  --panel-success: #81e2b8;
+  --panel-success-soft: #17372f;
+  --panel-error: #ff9fae;
+  --panel-error-soft: #3e2131;
 }
 
 body {

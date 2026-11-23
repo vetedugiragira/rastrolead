@@ -10,7 +10,7 @@ type GooglePlace = {
   displayName?: { text?: string };
   primaryTypeDisplayName?: { text?: string };
   formattedAddress?: string;
-  addressComponents?: { longText: string; types: string[] }[];
+  addressComponents?: { longText?: string; types?: string[] }[];
   postalAddress?: { locality?: string };
   location?: Coordinate;
   types?: string[];
@@ -181,9 +181,9 @@ export function classifyWebsite(website?: string): Lead['digitalStatus'] {
 }
 
 function mapPlace(place: GooglePlace, location: string, category: string): Lead {
-  const city = place.addressComponents?.find((component) => component.types.includes('locality'))?.longText
+  const city = place.addressComponents?.find((component) => component.types?.includes('locality'))?.longText
     || place.postalAddress?.locality
-    || place.addressComponents?.find((component) => component.types.includes('administrative_area_level_2'))?.longText
+    || place.addressComponents?.find((component) => component.types?.includes('administrative_area_level_2'))?.longText
     || location;
   const website = keepWebUrl(place.websiteUri)?.href;
   const digitalStatus = classifyWebsite(website);
@@ -206,6 +206,7 @@ function mapPlace(place: GooglePlace, location: string, category: string): Lead 
 }
 
 export async function searchGoogleLeads(search: LeadSearch): Promise<Lead[]> {
+  apiKey();
   const center = await findCenter(search.location);
   const niche = search.niche && !/^tod[oa]s(?: os segmentos)?$/i.test(search.niche)
     ? search.niche

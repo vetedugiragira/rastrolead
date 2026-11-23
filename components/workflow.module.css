@@ -1,9 +1,9 @@
 .workflow {
-  --work-accent: var(--accent, #7254e8);
-  --work-accent-soft: var(--accent-soft, #f1edff);
-  --work-ink: var(--ink, #181727);
-  --work-muted: var(--muted, #62697d);
-  --work-line: var(--border, #e6e8ef);
+  --work-accent: var(--accent);
+  --work-accent-soft: var(--accent-soft);
+  --work-ink: var(--ink);
+  --work-muted: var(--muted);
+  --work-line: var(--border);
   color: var(--work-ink);
 }
 
@@ -67,7 +67,7 @@
   border-radius: 9px;
   padding: 10px 13px;
   border: 1px solid var(--work-line);
-  background: #fff;
+  background: var(--surface);
   color: var(--work-ink);
   cursor: pointer;
   font: inherit;
@@ -79,13 +79,13 @@
 }
 
 .primaryButton {
-  background: var(--work-accent);
-  border-color: var(--work-accent);
+  background: var(--panel-button);
+  border-color: var(--panel-button);
   color: #fff;
 }
 
 .primaryButton:hover {
-  filter: brightness(.93);
+  background: var(--panel-button-hover);
 }
 
 .secondaryButton:hover {
@@ -152,7 +152,7 @@
   min-height: 39px;
   border: 1px solid var(--work-line);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
   padding: 0 10px;
   color: var(--work-muted);
 }
@@ -188,7 +188,7 @@
   padding: 10px;
   border: 1px solid var(--work-line);
   border-radius: 13px;
-  background: #f8f9fc;
+  background: var(--panel-nav);
   transition: background .15s, border .15s;
 }
 
@@ -227,7 +227,7 @@
 .columnCount {
   min-width: 20px;
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--work-line);
   padding: 2px 5px;
   color: var(--work-muted);
@@ -246,7 +246,7 @@
   gap: 8px;
   border: 1px solid var(--work-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   padding: 10px;
   box-shadow: 0 1px 2px rgba(32, 36, 67, .04);
   cursor: grab;
@@ -311,7 +311,7 @@
   min-width: 0;
   border: 1px solid var(--work-line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   color: var(--work-muted);
   padding: 5px;
   font: inherit;
@@ -327,7 +327,7 @@
   margin: 0;
   padding: 20px 5px;
   border-radius: 8px;
-  border: 1px dashed #dfe2eb;
+  border: 1px dashed var(--border);
   color: var(--work-muted);
   font-size: 11px;
   line-height: 1.45;
@@ -344,7 +344,7 @@
 .editorPanel,
 .previewPanel {
   min-width: 0;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--work-line);
   border-radius: 14px;
   overflow: hidden;
@@ -421,7 +421,7 @@
   border: 1px solid var(--work-line);
   border-radius: 7px;
   padding: 8px 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--work-ink);
   font: inherit;
   font-size: 13px;
@@ -493,7 +493,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: 8px;
-  background: #f3f4f8;
+  background: var(--panel-nav);
 }
 
 .deviceButton {
@@ -511,7 +511,7 @@
 }
 
 .deviceActive {
-  background: #fff;
+  background: var(--surface);
   color: var(--work-accent);
   box-shadow: 0 1px 3px #20244314;
 }
@@ -523,7 +523,7 @@
   padding: min(2vw, 14px);
   min-height: 420px;
   max-height: min(72vh, 820px);
-  background: #eeeff5;
+  background: var(--panel-canvas);
   overflow: auto;
 }
 
@@ -532,8 +532,10 @@
   min-width: 0;
   overflow: hidden;
   border-radius: 9px;
+  /* The preview renders the selected business theme. */
+  color-scheme: light;
   background: #fff;
-  box-shadow: 0 2px 12px rgba(32, 36, 67, .09);
+  box-shadow: 0 2px 12px #08061180;
 }
 
 .previewMobile {
@@ -542,6 +544,7 @@
 }
 
 .messageCard {
+  background: var(--surface);
   display: grid;
   gap: 7px;
   padding: 10px;
@@ -570,7 +573,7 @@
   font: inherit;
   font-size: 12px;
   line-height: 1.5;
-  background: #f8f9fc;
+  background: var(--panel-nav);
 }
 
 .messageFooter {
@@ -587,14 +590,14 @@
   margin: 9px 17px 0;
   padding: 7px 9px;
   border-radius: 6px;
-  background-color: #f8f9fc;
+  background-color: var(--panel-nav);
   color: var(--work-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .feedbackError {
-  color: #b4233c;
+  color: var(--panel-error);
 }
 
 .noSelection {
@@ -602,7 +605,7 @@
   border: 1px dashed var(--work-line);
   border-radius: 12px;
   color: var(--work-muted);
-  background: #fff;
+  background: var(--surface);
   text-align: center;
 }
 
@@ -663,7 +666,7 @@
 }
 
 .boardFeedback.feedbackError {
-  color: #b4233c;
+  color: var(--panel-error);
 }
 
 .backButton {
@@ -684,7 +687,7 @@
   padding: 9px;
   border: 1px solid var(--work-line);
   border-radius: 8px;
-  background: #f8f9fc;
+  background: var(--panel-nav);
 }
 
 .field select {
@@ -693,7 +696,7 @@
   border: 1px solid var(--work-line);
   border-radius: 7px;
   padding: 8px 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--work-ink);
   font: inherit;
   font-size: 13px;
@@ -701,7 +704,7 @@
 }
 
 .submittedStatus {
-  color: #16764a;
+  color: var(--panel-success);
   font-size: 12px;
   font-weight: 650;
 }
@@ -719,7 +722,7 @@
   padding: 15px;
   border: 1px solid var(--work-line);
   border-radius: 13px;
-  background-color: #fff;
+  background-color: var(--surface);
   box-shadow: 0 1px 2px rgba(32, 36, 67, .04);
 }
 
@@ -768,6 +771,26 @@
 
 .activationBadge {
   width: max-content;
-  background-color: #e8f7ef;
-  color: #16764a;
+  background-color: var(--panel-success-soft);
+  color: var(--panel-success);
 }
+
+.messageComposer { display: grid; grid-template-columns: minmax(225px, .8fr) minmax(0, 1.2fr); align-items: start; gap: 14px; }
+.messageComposer .messageCard { display: grid; gap: 12px; min-width: 0; }
+.messageComposer form > button { justify-self: start; }
+.messageComposer .messageFooter { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.messageComposer .messageBody { min-height: 185px; }
+@media (max-width: 690px) {
+  .messageComposer { grid-template-columns: minmax(0, 1fr); }
+}
+
+.approachChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.approachChoices .field { min-width: 0; }
+@media (max-width: 410px) {
+  .approachChoices { grid-template-columns: minmax(0, 1fr); }
+}
+
+.templateToolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.templateToolbar .field { width: min(320px, 100%); }
+.templateVariables { display: flex; flex-wrap: wrap; gap: 5px; }
+.templateVariables button { border: 1px solid var(--panel-accent-line); border-radius: 7px; padding: 4px 7px; font-family: ui-monospace, monospace; font-size: 11px; }

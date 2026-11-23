@@ -16,13 +16,19 @@ import {
   MapPin,
   MessageCircle,
   Palette,
+  Phone,
   Search,
   Smartphone,
   Sparkles,
   Tag,
   Type,
 } from "lucide-react";
-import { whatsappLink } from "../lib/contact";
+import { brazilianPhone, businessWhatsApp } from "../lib/contact";
+import {
+  approachFormats, approachGoals, approachObjections, approachTones, composeApproach,
+  type ApproachFormat, type ApproachGoal, type ApproachObjection, type ApproachTone,
+} from "../lib/outreach";
+import { safeWebUrl } from "../lib/site-theme";
 import { isEstablishmentPhoto, missingPhotoMessage } from "../lib/establishment-photo";
 import type { DemoSite, Lead, SiteTheme, Stage } from "../lib/types";
 import { BusinessPreview } from "./business-preview";
@@ -140,8 +146,9 @@ export function Pipeline({ leads, onStageChange, onGenerate, onOpenSite, busyId 
                 <span className={styles.columnCount}>{stageLeads.length}</span>
               </header>
               <div className={styles.columnBody}>
-                {stageLeads.map((lead) => (
-                  <article
+                {stageLeads.map((lead) => {
+                  const whatsapp = businessWhatsApp(lead);
+                  return <article
                     key={lead.id}
                     className={styles.leadCard}
                     draggable={!movingLead && busyId !== lead.id}
@@ -159,8 +166,8 @@ export function Pipeline({ leads, onStageChange, onGenerate, onOpenSite, busyId 
                       <Tag size={12} aria-hidden="true" /> <span>{lead.category}</span>
                     </div>
                     <h3 className={styles.cardTitle}>{lead.name}</h3>
-                    {whatsappLink(lead) && <a className={styles.textButton} href={whatsappLink(lead)} target="_blank" rel="noopener noreferrer">
-                      <MessageCircle size={14} aria-hidden="true" /> WhatsApp
+                    {whatsapp && <a className={styles.textButton} href={whatsapp.href} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle size={14} aria-hidden="true" /> {whatsapp.confirmed ? "Abrir WhatsApp" : "Tentar WhatsApp (a confirmar)"}
                     </a>}
                     {lead.address && (
                       <div className={styles.cardMeta}>
@@ -193,8 +200,8 @@ export function Pipeline({ leads, onStageChange, onGenerate, onOpenSite, busyId 
                         {columns.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                       </select>
                     </div>
-                  </article>
-                ))}
+                  </article>;
+                })}
                 {stageLeads.length === 0 && <p className={styles.emptyColumn}>Nenhum lead nesta etapa</p>}
               </div>
             </section>
@@ -561,9 +568,10 @@ function Outreach({ site, previewUrl, onCopy }: { site: DemoSite; previewUrl: st
   const instagram = `Oi, time da ${name}! Preparei uma demonstração de site com a identidade de vocês. Vale uma olhada: ${previewUrl}\n\nSe fizer sentido, podemos conversar por aqui. O que acharam?`;
   const emailSubject = `Uma prévia de site para ${name}`;
   const email = `Olá, equipe da ${name},\n\nPreparei uma demonstração de como a empresa pode apresentar seus serviços e receber novos contatos em um site próprio.\n\nVeja a prévia: ${previewUrl}\n\nSe fizer sentido para vocês, posso apresentar as opções para personalizar e publicar o site em uma breve conversa.\n\nObrigado!`;
+  const contact = businessWhatsApp(site.lead, whatsapp);
   const instagramUrl = demo ? undefined : instagramProfile(site.lead.website);
   const cards = [
-    { name: "WhatsApp", Icon: MessageCircle, message: whatsapp, label: "Abrir WhatsApp", href: whatsappLink(site.lead, whatsapp) },
+    { name: "WhatsApp", Icon: MessageCircle, message: whatsapp, label: contact?.confirmed ? "Abrir WhatsApp" : "Tentar WhatsApp (a confirmar)", href: contact?.href },
     { name: "Instagram", Icon: Instagram, message: instagram, label: "Abrir Instagram", href: instagramUrl },
     { name: "E-mail", Icon: Mail, message: email, label: "Abrir e-mail", href: `mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(email)}` },
   ];
@@ -571,7 +579,7 @@ function Outreach({ site, previewUrl, onCopy }: { site: DemoSite; previewUrl: st
   return (
     <>
       {!site.published && <p className={styles.editorIntro}>Publique a prévia para usar o link nas mensagens.</p>}
-      {site.published && !demo && !whatsappLink(site.lead) && <p className={styles.editorIntro}>Cadastre o WhatsApp confirmado na tela Descobrir leads para abrir a conversa por aqui.</p>}
+      {site.published && !demo && !contact && <p className={styles.editorIntro}>Cadastre o WhatsApp confirmado na tela Descobrir leads para abrir a conversa por aqui.</p>}
       {cards.map(({ name: channel, Icon, message, href, label }) => (
         <article className={styles.messageCard} key={channel}>
           <h2 className={styles.messageHeader}><Icon size={15} aria-hidden="true" /> {channel}</h2>
@@ -616,7 +624,169 @@ function instagramProfile(website?: string) {
   return "https://www.instagram.com/direct/inbox/";
 }
 
-async function copyToClipboard(value: string) {
+export function Messages({ leads, onDiscover }: { leads: Lead[]; onDiscover: () => void }) {
+  const [leadId, setLeadId] = useState("");
+  const [niche, setNiche] = useState("");
+  const [format, setFormat] = useState<ApproachFormat>("whatsapp");
+  const [goal, setGoal] = useState<ApproachGoal>("reply");
+  const [objection, setObjection] = useState<ApproachObjection>("price");
+  const [message, setMessage] = useState("");
+  const [subject, setSubject] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [notice, setNotice] = useState("");
+  const lead = leads.find(({ id }) => id === leadId);
+  const text = message.trim();
+  const email = recipient.trim();
+  const validRecipient = !email || /^[^\s@,;]+@[^\s@,;]+$/.test(email);
+  const contact = lead && businessWhatsApp(lead, text);
+  const phone = lead && (brazilianPhone(lead.phone) ?? brazilianPhone(lead.whatsapp));
+  const companies = [...leads].sort((first, second) => first.name.localeCompare(second.name, "pt-BR"));
+
+  function clearDraft() {
+    setMessage("");
+    setSubject("");
+    setNotice("");
+  }
+
+  function generateMessage(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const offer = String(fields.get("offer") ?? "").trim();
+    const benefit = String(fields.get("benefit") ?? "").trim();
+    const objectionDetails = String(fields.get("objectionDetails") ?? "").trim();
+    const preview = String(fields.get("preview") ?? "").trim();
+    const url = preview ? safeWebUrl(preview) : undefined;
+    if (!offer || !benefit || !niche.trim() || (format === "objection" && objection === "other" && !objectionDetails)) {
+      setNotice("Preencha os campos obrigatórios para gerar a abordagem.");
+      return;
+    }
+    if (preview && (!url || /^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(new URL(url).hostname))) {
+      setNotice("Use uma URL pública acessível pela empresa.");
+      return;
+    }
+
+    const generated = composeApproach({
+      company: lead?.name, offer, benefit, niche: niche.trim(),
+      tone: fields.get("tone") as ApproachTone, format, goal, objection, objectionDetails, preview: url,
+    });
+    setMessage(generated.body);
+    setSubject(generated.subject);
+    setNotice("Abordagem gerada. Você pode editar o texto.");
+  }
+
+  async function copy() {
+    try {
+      await copyToClipboard(format === "email" && subject.trim() ? `Assunto: ${subject.trim()}\n\n${text}` : text);
+      setNotice("Abordagem copiada.");
+    } catch {
+      setNotice("Selecione o texto para copiar manualmente.");
+    }
+  }
+
+  return (
+    <div className={styles.workflow}>
+      <header className={styles.screenHeader}>
+        <div><h1>Gerador de abordagem</h1><p>Descreva o que você vende e personalize como inicia ou retoma a conversa.</p></div>
+      </header>
+      <div className={styles.messageComposer}>
+        <form className={styles.messageCard} onSubmit={generateMessage}>
+          {companies.length > 0 ? (
+            <label className={styles.field}>Empresa (opcional)
+              <select value={leadId} onChange={(event) => {
+                const id = event.target.value;
+                setLeadId(id);
+                if (id) setNiche(companies.find((company) => company.id === id)?.category ?? "");
+                setRecipient("");
+                clearDraft();
+              }}>
+                <option value="">Gerar sem escolher um lead</option>
+                {companies.map((company) => <option key={company.id} value={company.id}>{company.name} — {company.city}</option>)}
+              </select>
+            </label>
+          ) : <button type="button" className={styles.textButton} onClick={onDiscover}>Escolher um lead em Descobrir leads</button>}
+          <label className={styles.field}>O que você vende?
+            <input name="offer" required maxLength={150} placeholder="Criação de sites para empresas locais" />
+          </label>
+          <label className={styles.field}>Qual é o benefício principal?
+            <input name="benefit" required maxLength={180} placeholder="receber mais pedidos de orçamento" />
+          </label>
+          <label className={styles.field}>Qual é o nicho?
+            <input required value={niche} onChange={(event) => setNiche(event.target.value)} maxLength={100} placeholder="Restaurantes, clínicas, lojas…" />
+          </label>
+          <div className={styles.approachChoices}>
+            <label className={styles.field}>Tom da mensagem
+              <select name="tone" defaultValue="consultative">
+                {approachTones.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label className={styles.field}>Objetivo da mensagem
+              <select value={goal} onChange={(event) => setGoal(event.target.value as ApproachGoal)}>
+                {approachGoals.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className={styles.field}>Formato
+            <select value={format} onChange={(event) => {
+              setFormat(event.target.value as ApproachFormat);
+              clearDraft();
+            }}>
+              {approachFormats.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          {format === "objection" && (
+            <>
+              <label className={styles.field}>Qual foi a objeção?
+                <select value={objection} onChange={(event) => setObjection(event.target.value as ApproachObjection)}>
+                  {approachObjections.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
+              {objection === "other" && <label className={styles.field}>Descreva a objeção
+                <input name="objectionDetails" required maxLength={180} />
+              </label>}
+            </>
+          )}
+          {format === "email" && <label className={styles.field}>E-mail da empresa (opcional)
+            <input type="email" maxLength={150} value={recipient} onChange={(event) => setRecipient(event.target.value)} />
+          </label>}
+          {goal === "preview" && <label className={styles.field}>Link público da prévia (opcional)
+            <input name="preview" type="url" placeholder="https://..." maxLength={500} key={leadId} />
+          </label>}
+          <button className={styles.primaryButton} type="submit"><Sparkles size={15} aria-hidden="true" /> Gerar abordagem</button>
+        </form>
+
+        <section className={styles.messageCard} aria-label="Editor da abordagem">
+          {format === "email" && <label className={styles.field}>Assunto
+            <input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={200} />
+          </label>}
+          <label className={styles.field}>{format === "call" ? "Seu roteiro" : "Sua mensagem"}
+            <textarea className={styles.messageBody} rows={10} maxLength={2500} value={message}
+              onChange={(event) => { setMessage(event.target.value); setNotice(""); }} />
+          </label>
+          {lead && contact && format !== "email" && format !== "call" && <p className={styles.editorIntro}>
+            {contact.confirmed ? "WhatsApp confirmado." : `Número do Google Places ${lead.phone}. WhatsApp a confirmar.`}
+          </p>}
+          <div className={styles.messageFooter}>
+            <button className={styles.secondaryButton} type="button" disabled={!text} onClick={() => void copy()}>
+              <Copy size={14} aria-hidden="true" /> Copiar abordagem
+            </button>
+            {text && format === "email" && validRecipient && <a className={styles.primaryButton} href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject.trim())}&body=${encodeURIComponent(text)}`}>
+              <Mail size={15} aria-hidden="true" /> Abrir e-mail
+            </a>}
+            {text && format === "call" && phone && <a className={styles.primaryButton} href={`tel:+${phone}`}>
+              <Phone size={15} aria-hidden="true" /> Ligar para a empresa
+            </a>}
+            {text && format !== "email" && format !== "call" && contact && <a className={styles.primaryButton} href={contact.href} target="_blank" rel="noopener noreferrer">
+              <MessageCircle size={15} aria-hidden="true" /> {contact.confirmed ? "Abrir WhatsApp" : "Tentar WhatsApp"}
+            </a>}
+          </div>
+          {notice && <p className={styles.editorIntro} role="status">{notice}</p>}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export async function copyToClipboard(value: string) {
   if (navigator.clipboard) {
     try {
       await navigator.clipboard.writeText(value);

@@ -1,4 +1,4 @@
-import { ensureDemoLeads, isStage } from "@/lib/leads";
+import { isStage } from "@/lib/leads";
 import { brazilianPhone } from "@/lib/contact";
 import { getLead, setLeadStage, setLeadWhatsApp } from "@/lib/store";
 
@@ -9,7 +9,6 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, context: Context) {
   const { id } = await context.params;
-  ensureDemoLeads();
   const lead = getLead(id);
   if (!lead) return Response.json({ error: "Lead não encontrado." }, { status: 404 });
   return Response.json({ lead });
@@ -28,7 +27,6 @@ export async function PATCH(request: Request, context: Context) {
   if (!isStage(data?.stage)) {
     return Response.json({ error: "Selecione uma etapa válida do pipeline." }, { status: 400 });
   }
-  ensureDemoLeads();
   const lead = setLeadStage(id, data.stage);
   if (!lead) return Response.json({ error: "Lead não encontrado." }, { status: 404 });
   return Response.json({ lead });

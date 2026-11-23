@@ -4,7 +4,7 @@ RastroLead é uma aplicação de prospecção B2B para agências e freelancers q
 
 ## Executar localmente
 
-Use Node.js 22.13 ou mais recente. A aplicação abre em modo demonstração, com empresas fictícias, sem configuração adicional.
+Use Node.js 22.13 ou mais recente. O painel exibe empresas cadastradas manualmente ou importadas do Google Places.
 
 ```sh
 npm ci
@@ -24,7 +24,7 @@ Abra [http://localhost:3000](http://localhost:3000). Para verificar o projeto, e
 
 Em **Descobrir leads**, escreva uma busca como “Encontre barbearias em Campinas, num raio de 10 km, com nota mínima de 4,5 e sem site cadastrado.” Clique em **Preencher filtros**, revise as sugestões e clique em **Buscar leads**.
 
-A IA interpreta o pedido. Os resultados reais vêm do Google Places e podem ser conferidos no Maps quando o link estiver disponível. Sem a chave da OpenAI, o RastroLead interpreta frases comuns em português localmente. Sem a chave do Google Places, a busca usa os dados de demonstração da Grande São Paulo.
+A IA interpreta o pedido. Os resultados reais vêm do Google Places e podem ser conferidos no Maps quando o link estiver disponível. Sem a chave da OpenAI, o RastroLead interpreta frases comuns em português localmente. Para consultar empresas, configure a chave do Google Places no servidor.
 
 ## Integrações
 
@@ -44,7 +44,7 @@ Copie `.env.example` para `.env.local` ao habilitar serviços externos. As chave
 
 O SQLite mantém os dados de negócios utilizados nas prévias. Ao habilitar o Google Places, confira os termos da API para armazenar e exibir esses dados. [Políticas do Google Places](https://developers.google.com/maps/documentation/places/web-service/policies)
 
-Para adicionar uma empresa que você já conhece, use **Cadastrar lead** na tela **Descobrir leads**. O cadastro manual funciona sem Google Places e aparece no pipeline. No resultado de um lead real, use **Adicionar WhatsApp** ou **Corrigir WhatsApp** para cadastrar um número com DDD que você conferiu com a empresa. O número do Google Places é um telefone de referência. O WhatsApp fica disponível na busca e no site, e abre com a mensagem preenchida na aba de abordagem. O registro de proposta enviada é manual. Nos exemplos fictícios, os contatos externos ficam desativados.
+Para adicionar uma empresa que você já conhece, use **Cadastrar lead** na tela **Descobrir leads**. O cadastro manual funciona sem Google Places e aparece no pipeline. No resultado de um lead real, use **Adicionar WhatsApp** ou **Corrigir WhatsApp** para cadastrar um número com DDD que você conferiu com a empresa. Quando o Google Places fornece o telefone comercial, o painel exibe o número e oferece a opção de ligar se o formato for válido. Confirme o número do WhatsApp com a empresa. O WhatsApp fica disponível na busca e no site, e abre com a mensagem preenchida na aba de abordagem. O registro de proposta enviada é manual.
 
 ## Hospedagem
 

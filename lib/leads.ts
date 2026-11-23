@@ -1,16 +1,10 @@
-import { initialDemoLeads } from "./demo-leads";
-import { seedLeads } from "./store";
-import type { LeadSearch, LeadSource, Stage } from "./types";
+import type { LeadSearch, Stage } from "./types";
 
 const searchStatuses = new Set<LeadSearch["status"]>(["all", "no-site", "social", "outdated", "active"]);
 const stages = new Set<Stage>(["found", "generated", "sent", "negotiating", "closed"]);
 
-export function getLeadSource(): LeadSource {
-  return process.env.GOOGLE_PLACES_API_KEY?.trim() ? "google" : "demo";
-}
-
-export function ensureDemoLeads() {
-  if (getLeadSource() === "demo") seedLeads(initialDemoLeads);
+export function isGooglePlacesConfigured() {
+  return Boolean(process.env.GOOGLE_PLACES_API_KEY?.trim());
 }
 
 export function isStage(value: unknown): value is Stage {

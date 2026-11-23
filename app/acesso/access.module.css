@@ -2,8 +2,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   min-height: 100svh;
-  color: #191728;
-  background: #faf9fd;
+  color-scheme: dark;
+  color: var(--panel-ink);
+  background: var(--panel-canvas);
 }
 
 .brandPanel {
@@ -56,7 +57,7 @@
 }
 
 .brandIcon { background: #7254e8; }
-.lock { background: #eee9fd; color: #6745dc; }
+.lock { background: var(--panel-accent-soft); color: var(--panel-accent); }
 
 .formPanel {
   display: grid;
@@ -67,9 +68,9 @@
 .formCard {
   width: min(100%, 26rem);
   padding: clamp(1.4rem, 5vw, 2.4rem);
-  border: 1px solid #e8e6f1;
+  border: 1px solid var(--panel-border);
   border-radius: 1.15rem;
-  background: white;
+  background: var(--panel-surface);
   box-shadow: 0 0.75rem 2.5rem rgb(44 30 86 / 5%);
 }
 
@@ -83,7 +84,7 @@
 .intro,
 .configNotice {
   margin: 0;
-  color: #645e76;
+  color: var(--panel-muted);
   line-height: 1.5;
 }
 
@@ -104,15 +105,15 @@
   width: 100%;
   min-height: 2.75rem;
   padding: 0.6rem 2.7rem 0.6rem 0.7rem;
-  border: 1px solid #dbd7e7;
+  border: 1px solid var(--panel-border);
   border-radius: 0.55rem;
-  background: white;
-  color: #191728;
+  background: var(--panel-surface);
+  color: var(--panel-ink);
   font: inherit;
 }
 
 .inputGroup input:focus {
-  outline: 2px solid #7254e8;
+  outline: 2px solid var(--panel-accent);
   outline-offset: 1px;
 }
 
@@ -125,15 +126,15 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.4rem;
-  color: #655e76;
+  color: var(--panel-dim);
   cursor: pointer;
 }
 
-.passwordToggle:hover { background: #f0edf7; }
+.passwordToggle:hover { background: var(--panel-raised); }
 
 .error {
   margin: 0.1rem 0;
-  color: #a62b48;
+  color: var(--panel-error);
   font-size: 0.875rem;
 }
 
@@ -146,13 +147,13 @@
   margin-top: 0.6rem;
   padding: 0.65rem 1rem;
   border-radius: 0.55rem;
-  background: #6949df;
+  background: var(--panel-button);
   color: white;
   font-weight: 600;
   cursor: pointer;
 }
 
-.submit:hover { background: #593ac9; }
+.submit:hover { background: var(--panel-button-hover); }
 .submit:disabled { opacity: 0.72; cursor: progress; }
 .spinner { animation: spin 1s linear infinite; }
 
