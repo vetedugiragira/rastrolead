@@ -15,6 +15,7 @@ import { Pipeline, SiteEditor, SitesOverview } from "./workflow";
 import styles from "./dashboard.module.css";
 
 type Screen = { view: "discover" | "pipeline" | "sites" } | { view: "editor"; slug: string };
+type Interpretation = { filters: LeadSearch; source: "openai" | "local" };
 
 const LINKS = [
   { view: "discover", label: "Descobrir leads", icon: Radar },
@@ -87,9 +88,25 @@ function Company({ lead }: { lead: Lead }) {
   );
 }
 
+function googleMapsUrl(lead: Lead) {
+  if (lead.source !== "google" || !lead.mapsUrl) return undefined;
+
+  try {
+    const url = new URL(lead.mapsUrl);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return undefined;
+    if (["maps.google.com", "maps.google.com.br", "maps.app.goo.gl"].includes(url.hostname)) return url.href;
+    const googleHost = ["google.com", "www.google.com", "google.com.br", "www.google.com.br"].includes(url.hostname);
+    const mapsPath = /^\/maps(?:\/|$)/.test(url.pathname);
+    if ((googleHost || url.hostname === "goo.gl") && mapsPath) return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 function Contact({ lead, onEdit }: { lead: Lead; onEdit: (lead: Lead) => void }) {
   const whatsapp = whatsappLink(lead);
   const phone = lead.source === "google" ? brazilianPhone(lead.phone) : undefined;
+  const mapUrl = googleMapsUrl(lead);
   return (
     <div className={styles.contact}>
       <span>{lead.address || lead.city || "Endereço não informado"}</span>
@@ -103,6 +120,11 @@ function Contact({ lead, onEdit }: { lead: Lead; onEdit: (lead: Lead) => void })
           <button type="button" className={styles.contactEdit} onClick={() => onEdit(lead)}>
             {whatsapp ? "Corrigir WhatsApp" : "Adicionar WhatsApp"}
           </button>
+          {mapUrl && (
+            <a className={styles.mapsLink} href={mapUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${lead.name} no Google Maps`}>
+              <MapPin size={12} aria-hidden="true" /> Ver no Google Maps
+            </a>
+          )}
         </div>
       ) : <small className={styles.secondary}>Exemplo sem WhatsApp</small>}
     </div>
@@ -149,6 +171,9 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
   const [filters, setFilters] = useState<LeadSearch>(DEFAULT_SEARCH);
   const [currentSearch, setCurrentSearch] = useState(DEFAULT_SEARCH);
   const [source, setSource] = useState<LeadSource>(googleEnabled ? "google" : "demo");
+  const [prompt, setPrompt] = useState("");
+  const [interpreting, setInterpreting] = useState(false);
+  const [interpretationNotice, setInterpretationNotice] = useState<{ text: string; error?: boolean }>();
   const [listMode, setListMode] = useState<"table" | "cards">("table");
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -160,6 +185,7 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
   const [contactValue, setContactValue] = useState("");
   const [contactError, setContactError] = useState("");
   const [contactSaving, setContactSaving] = useState(false);
+  const locationRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const generating = useRef(false);
 
@@ -288,8 +314,31 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
       : [site, ...previous]);
   }
 
+  async function interpretSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (interpreting || searching || !prompt.trim()) return;
+
+    setInterpreting(true);
+    setInterpretationNotice(undefined);
+    try {
+      const { filters: suggested, source: interpretationSource } = await fetchJson<Interpretation>(
+        "/api/leads/interpret", jsonRequest("POST", { prompt: prompt.trim() }),
+      );
+      setFilters(suggested);
+      const origin = interpretationSource === "openai" ? "Filtros sugeridos pela IA." : "Filtros sugeridos pelo assistente local.";
+      const needsLocation = !suggested.location.trim();
+      setInterpretationNotice({ text: `${origin} ${needsLocation ? "Informe a localização para buscar." : "Revise antes de buscar."}` });
+      if (needsLocation) locationRef.current?.focus();
+    } catch (failure) {
+      setInterpretationNotice({ text: displayError(failure), error: true });
+    } finally {
+      setInterpreting(false);
+    }
+  }
+
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (interpreting || searching) return;
     setError("");
     setSearching(true);
     try {
@@ -466,6 +515,38 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                 <Metric icon={<Globe2 size={21} strokeWidth={1.8} />} tone="metricMint" label="Sites gerados" value={sites.length} />
               </div>
 
+              <form className={styles.assistedSearch} onSubmit={interpretSearch} aria-labelledby="assisted-search-heading" aria-busy={interpreting}>
+                <div className={styles.assistedSearchHeading}>
+                  <span className={styles.assistedSearchIcon}><Sparkles size={18} aria-hidden="true" /></span>
+                  <div>
+                    <h2 id="assisted-search-heading">Buscar com IA</h2>
+                    <p id="assisted-search-instructions">Descreva o que procura e revise os filtros antes de buscar.</p>
+                  </div>
+                </div>
+                <div className={styles.assistedSearchEntry}>
+                  <input
+                    type="search"
+                    aria-label="Descreva sua busca"
+                    aria-describedby="assisted-search-instructions"
+                    placeholder="Ex. restaurantes em São Paulo, até 10 km, com nota acima de 4,5 e sem site"
+                    value={prompt}
+                    maxLength={500}
+                    required
+                    disabled={interpreting}
+                    onChange={(event) => {
+                      setPrompt(event.target.value);
+                      setInterpretationNotice(undefined);
+                    }}
+                  />
+                  <button type="submit" className={styles.secondaryButton} disabled={interpreting || searching || !prompt.trim()}>
+                    {interpreting ? <LoaderCircle size={16} className={styles.spin} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+                    {interpreting ? "Interpretando…" : "Preencher filtros"}
+                  </button>
+                </div>
+                {interpretationNotice && <p className={interpretationNotice.error ? styles.interpretationError : styles.interpretationNotice}
+                  role={interpretationNotice.error ? "alert" : "status"}>{interpretationNotice.text}</p>}
+              </form>
+
               <form className={styles.filters} onSubmit={search} aria-label="Buscar negócios locais">
                 <label>
                   <span>Segmento</span>
@@ -474,13 +555,12 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                 <datalist id="niche-suggestions">{nicheSuggestions.map((niche) => <option key={niche} value={niche} />)}</datalist>
                 <label>
                   <span>Localização</span>
-                  <span className={styles.field}><MapPin size={17} /><input value={filters.location} onChange={(event) => updateFilters("location", event.target.value)} placeholder="Cidade, bairro ou CEP" maxLength={160} required /></span>
+                  <span className={styles.field}><MapPin size={17} /><input ref={locationRef} value={filters.location} onChange={(event) => updateFilters("location", event.target.value)} placeholder="Cidade, bairro ou CEP" maxLength={150} required /></span>
                 </label>
                 <label>
-                  <span>Raio</span>
-                  <span className={styles.field}><select value={filters.radius} onChange={(event) => updateFilters("radius", Number(event.target.value))}>
-                    {[1, 3, 5, 10, 20, 30, 50].map((radius) => <option key={radius} value={radius}>{radius} km</option>)}
-                  </select><ChevronDown size={15} /></span>
+                  <span>Raio (km)</span>
+                  <span className={styles.field}><input className={styles.numericInput} type="number" inputMode="decimal" min={0.5} max={100} step="any"
+                    value={Number.isFinite(filters.radius) ? filters.radius : ""} onChange={(event) => updateFilters("radius", event.target.valueAsNumber)} required /></span>
                 </label>
                 <label>
                   <span>Presença digital</span>
@@ -492,7 +572,13 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                     <option value="active">Site com HTTPS</option>
                   </select><ChevronDown size={15} /></span>
                 </label>
-                <button type="submit" className={styles.primaryButton} disabled={searching || loading}>
+                <label>
+                  <span>Nota mínima</span>
+                  <span className={styles.field}><Star size={15} aria-hidden="true" /><input type="number" inputMode="decimal" min={1} max={5} step="any"
+                    value={filters.minRating ?? ""} onChange={(event) => updateFilters("minRating", event.target.value === "" ? undefined : event.target.valueAsNumber)}
+                    placeholder="Todas" /></span>
+                </label>
+                <button type="submit" className={styles.primaryButton} disabled={searching || loading || interpreting}>
                   {searching ? <LoaderCircle size={17} className={styles.spin} /> : <Search size={17} strokeWidth={2} />}
                   {searching ? "Buscando…" : "Buscar leads"}
                 </button>
@@ -510,6 +596,8 @@ export function Dashboard({ googleEnabled, pagespeedEnabled, aiEnabled, accessEn
                         currentSearch === DEFAULT_SEARCH && source === "google" ? "Empresas já encontradas no workspace" :
                         `Empresas em ${currentSearch.location}`}
                     </p>
+                    {!loading && source === "demo" && <p className={styles.resultSource}>Busca em dados de demonstração</p>}
+                    {!loading && results.some((lead) => lead.source === "google") && <p className={styles.resultSource}>Dados do Google Maps</p>}
                   </div>
                   <div className={styles.viewToggle} aria-label="Visualização dos resultados">
                     <button type="button" title="Tabela" aria-label="Ver como tabela" aria-pressed={listMode === "table"} onClick={() => setListMode("table")}><List size={18} strokeWidth={2} /></button>

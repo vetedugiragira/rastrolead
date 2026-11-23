@@ -30,6 +30,7 @@ export interface LeadSearch {
   location: string;
   radius: number;
   status: DigitalStatus | "all";
+  minRating?: number;
 }
 
 export type SiteTheme = "food" | "retail" | "industry" | "lifestyle" | "general";

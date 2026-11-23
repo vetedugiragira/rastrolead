@@ -17,7 +17,7 @@ export function isStage(value: unknown): value is Stage {
   return typeof value === "string" && stages.has(value as Stage);
 }
 
-export function parseLeadSearch(value: unknown): LeadSearch | undefined {
+export function parseLeadSearch(value: unknown, { allowMissingLocation = false } = {}): LeadSearch | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
   const data = value as Record<string, unknown>;
   const niche = typeof data.niche === "string" ? data.niche.trim() : "";
@@ -25,8 +25,11 @@ export function parseLeadSearch(value: unknown): LeadSearch | undefined {
   const rawRadius = data.radius ?? 10;
   const radius = typeof rawRadius === "number" || typeof rawRadius === "string" ? Number(rawRadius) : NaN;
   const status = (data.status ?? "all") as LeadSearch["status"];
-  if (!location || location.length > 150 || niche.length > 100) return;
+  if ((!location && !allowMissingLocation) || location.length > 150 || niche.length > 100) return;
   if (!Number.isFinite(radius) || radius < 0.5 || radius > 100) return;
   if (!searchStatuses.has(status)) return;
-  return { niche, location, radius, status };
+  const { minRating } = data;
+  if (minRating === undefined) return { niche, location, radius, status };
+  if (typeof minRating !== "number" || !Number.isFinite(minRating) || minRating < 1 || minRating > 5) return;
+  return { niche, location, radius, status, minRating };
 }

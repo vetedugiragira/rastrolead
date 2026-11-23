@@ -283,6 +283,7 @@ export function searchDemoLeads(search: LeadSearch): Lead[] {
   return entries.filter((entry) => {
     if (distanceKm(center, entry.coordinates) > search.radius) return false;
     if (search.status !== "all" && entry.lead.digitalStatus !== search.status) return false;
+    if (search.minRating !== undefined && (entry.lead.rating ?? 0) < search.minRating) return false;
     const tags = new Set(words(`${entry.lead.name} ${entry.lead.category} ${entry.keywords}`, nicheWords).map((term) => term.replace(/s$/, "")));
     return niche.every((term) => tags.has(term));
   }).map(leadFromEntry);

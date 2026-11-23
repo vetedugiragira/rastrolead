@@ -20,6 +20,12 @@ Abra [http://localhost:3000](http://localhost:3000). Para verificar o projeto, e
 3. No painel Visual, selecione uma foto vinculada ao estabelecimento pelo Google Places ou envie uma foto real da fachada ou do interior em JPG, PNG ou WebP de até 4 MB. Publique a prévia e copie o link. Abra-o em outra aba e clique em **Solicitar ativação** para ver o pedido no painel de sites.
 4. Copie uma das abordagens para WhatsApp, Instagram ou e-mail. Registre o envio e mova o lead pelo Kanban.
 
+## Buscar com IA
+
+Em **Descobrir leads**, escreva uma busca como “Encontre barbearias em Campinas, num raio de 10 km, com nota mínima de 4,5 e sem site cadastrado.” Clique em **Preencher filtros**, revise as sugestões e clique em **Buscar leads**.
+
+A IA interpreta o pedido. Os resultados reais vêm do Google Places e podem ser conferidos no Maps quando o link estiver disponível. Sem a chave da OpenAI, o RastroLead interpreta frases comuns em português localmente. Sem a chave do Google Places, a busca usa os dados de demonstração da Grande São Paulo.
+
 ## Integrações
 
 Copie `.env.example` para `.env.local` ao habilitar serviços externos. As chaves ficam no servidor.
@@ -29,7 +35,7 @@ Copie `.env.example` para `.env.local` ao habilitar serviços externos. As chave
 | `GOOGLE_PLACES_API_KEY` | Ativa o Google Places API (New). A busca recupera negócios e a geração acrescenta detalhes disponíveis, incluindo horários, avaliações e fotos com atribuição. |
 | `GOOGLE_GEOCODING_API_KEY` | Chave opcional do Geocoding API para resolver cidade, bairro ou CEP. O servidor também pode usar a chave do Places com Geocoding habilitado. |
 | `GOOGLE_PAGESPEED_API_KEY` | Ativa auditorias amostrais de desempenho via PageSpeed Insights API. O filtro também identifica URLs HTTP no cadastro. |
-| `OPENAI_API_KEY` | Ativa a criação de textos pela OpenAI. Se o serviço estiver indisponível, o gerador usa textos por segmento. |
+| `OPENAI_API_KEY` | Ativa a interpretação de buscas em linguagem natural e a criação de textos pela OpenAI. Se o serviço estiver indisponível, o app usa interpretação local e textos por segmento. |
 | `OPENAI_MODEL` | Modelo utilizado para a geração. O padrão é `gpt-4o-mini`. |
 | `RASTROLEAD_ACCESS_PASSWORD` | Senha do operador do workspace. |
 | `RASTROLEAD_SESSION_SECRET` | Segredo de sessão com pelo menos 32 caracteres. Configure junto com a senha. |

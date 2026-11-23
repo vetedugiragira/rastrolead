@@ -231,6 +231,7 @@ export async function searchGoogleLeads(search: LeadSearch): Promise<Lead[]> {
     for (const place of data.places ?? []) {
       if (!place.id || seen.has(place.id) || !place.displayName?.text || !place.location || place.businessStatus === 'CLOSED_PERMANENTLY') continue;
       if (kilometersBetween(center, place.location) > search.radius) continue;
+      if (search.minRating !== undefined && (place.rating ?? 0) < search.minRating) continue;
       seen.add(place.id);
       candidates.push(mapPlace(place, search.location, niche));
     }

@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const search = parseLeadSearch(await request.json().catch(() => undefined));
   if (!search) {
     return Response.json(
-      { error: "Informe uma localização e selecione um raio e um status válidos." },
+      { error: "Confira a localização, o raio, o status digital e a nota mínima (de 1 a 5)." },
       { status: 400 },
     );
   }
